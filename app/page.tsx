@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { format, isToday } from "date-fns"
 import { useAppSelector } from "@/store/hooks"
 import { subscribeToUserTasks, createTask, toggleTask as toggleTaskRemote, deleteTask as deleteTaskRemote } from "@/lib/firebase/taskService"
+import { saveDailyProgress, fetchDailyProgressRange, DailyProgress } from "@/lib/firebase/dailyProgressService"
 import AuthGuard from "@/components/auth/AuthGuard"
 
 const CalendarComponent = dynamic(() => import("@/components/ui/calendar").then((m) => m.Calendar), {
@@ -84,6 +85,7 @@ export default function TodoHabitTracker() {
   const [activeTab, setActiveTab] = useState("today")
   const [groups, setGroups] = useState<Group[]>(defaultGroups)
   const [progress, setProgress] = useState<DayProgress[]>([])
+  const [historicalData, setHistoricalData] = useState<DailyProgress[]>([])
   const [showTaskDialog, setShowTaskDialog] = useState(false)
   const [showGroupDialog, setShowGroupDialog] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
@@ -126,6 +128,34 @@ export default function TodoHabitTracker() {
   }, [uid])
 
   const tasks: Task[] = (remoteTasks as unknown as Task[])
+
+  // Save daily progress to Firestore whenever tasks change
+  useEffect(() => {
+    if (!uid || tasks.length === 0) return
+
+    const totalTasks = tasks.length
+    const completedTasks = tasks.filter((task) => task.completed).length
+    const today = new Date().toISOString().split('T')[0] // "YYYY-MM-DD"
+
+    // Save today's snapshot to Firestore
+    saveDailyProgress(uid, today, totalTasks, completedTasks).catch((error) => {
+      console.error('Failed to save daily progress:', error)
+    })
+  }, [tasks, uid])
+
+  // Load historical data for calendar
+  useEffect(() => {
+    if (!uid) return
+
+    const endDate = new Date().toISOString().split('T')[0] // Today
+    const startDate = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split('T')[0] // 60 days ago
+
+    fetchDailyProgressRange(uid, startDate, endDate)
+      .then(setHistoricalData)
+      .catch((error) => console.error('Failed to load historical data:', error))
+  }, [uid])
 
   // Calculate today's progress
   const todaysTasks = tasks.filter((task) => {
@@ -587,15 +617,30 @@ export default function TodoHabitTracker() {
                     components={{
                       Day: ({ date, ...props }) => {
                         const dateStr = format(date, "yyyy-MM-dd")
-                        const dayProgress = progress.find((p) => p.date === dateStr)
-                        const percentage = dayProgress?.percentage || 0
+                        const today = new Date().toISOString().split('T')[0]
 
-                        const getCalendarDayColor = (percentage: number) => {
-                          if (percentage >= 75) return "bg-green-500 text-white hover:bg-green-600"
-                          if (percentage >= 50) return "bg-yellow-500 text-white hover:bg-yellow-600"
-                          if (percentage >= 25) return "bg-orange-500 text-white hover:bg-orange-600"
-                          if (percentage > 0) return "bg-red-500 text-white hover:bg-red-600"
-                          return "bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700"
+                        const getCellData = (date: string) => {
+                          if (date === today) {
+                            // Use live task data for today
+                            const totalTasks = tasks.length
+                            const completedTasks = tasks.filter((t) => t.completed).length
+                            return totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100)
+                          }
+                          
+                          // Use historical data for past days
+                          const record = historicalData.find((d) => d.date === date)
+                          return record ? record.completionRate : null // null = no data (show gray)
+                        }
+
+                        const completionRate = getCellData(dateStr)
+
+                        const getCalendarDayColor = (rate: number | null) => {
+                          if (rate === null) return 'bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700' // No data
+                          if (rate === 0) return "bg-red-500 text-white hover:bg-red-600"        // 0% = RED
+                          if (rate < 50) return "bg-orange-500 text-white hover:bg-orange-600"      // 1-49% = ORANGE  
+                          if (rate < 80) return "bg-yellow-500 text-white hover:bg-yellow-600"      // 50-79% = YELLOW
+                          if (rate < 100) return "bg-lime-500 text-white hover:bg-lime-600"       // 80-99% = LIME
+                          return "bg-green-500 text-white hover:bg-green-600"                      // 100% = GREEN
                         }
 
                         return (
@@ -605,14 +650,14 @@ export default function TodoHabitTracker() {
                               relative h-8 w-8 sm:h-12 sm:w-12 p-0 text-center cursor-pointer rounded-lg m-0.5 sm:m-1 flex flex-col items-center justify-center
                               transition-all duration-200 hover:scale-105 hover:shadow-md
                               ${isToday(date) ? "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-gray-900" : ""}
-                              ${getCalendarDayColor(percentage)}
+                              ${getCalendarDayColor(completionRate)}
                             `}
                           >
                             <span className="text-[0.7rem] sm:text-xs font-semibold leading-none">{date.getDate()}</span>
                             {/* Hide percentage text on screens <375px, show only on sm+ */}
-                            {dayProgress && percentage > 0 && (
+                            {completionRate !== null && completionRate > 0 && (
                               <span className="hidden sm:block text-[0.7rem] opacity-90 font-medium">
-                                {Math.round(percentage)}%
+                                {Math.round(completionRate)}%
                               </span>
                             )}
                           </div>
