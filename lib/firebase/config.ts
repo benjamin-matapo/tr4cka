@@ -11,8 +11,32 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 }
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
+const isFirebaseConfigured = !!process.env.NEXT_PUBLIC_FIREBASE_API_KEY
 
-export const auth = getAuth(app)
-export const db = getFirestore(app)
-export default app
+let app: ReturnType<typeof initializeApp> | null = null
+let authInstance: ReturnType<typeof getAuth> | null = null
+let dbInstance: ReturnType<typeof getFirestore> | null = null
+
+function initializeFirebase() {
+  if (!isFirebaseConfigured) return
+  
+  if (!app) {
+    app = getApps().length ? getApp() : initializeApp(firebaseConfig)
+  }
+  
+  if (!authInstance && app) {
+    authInstance = getAuth(app)
+  }
+  
+  if (!dbInstance && app) {
+    dbInstance = getFirestore(app)
+  }
+}
+
+if (typeof window !== "undefined") {
+  initializeFirebase()
+}
+
+export const auth = authInstance
+export const db = dbInstance
+export { app, isFirebaseConfigured }

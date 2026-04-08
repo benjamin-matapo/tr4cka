@@ -1,48 +1,72 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit"
+import type { Task, User, GuestSession } from "@/types"
 
-interface UserState {
-  uid: string | null
-  email: string | null
-  displayName: string | null
-  photoURL: string | null
+interface AuthState {
+  user: User | null
   isAuthenticated: boolean
   isLoading: boolean
+  isGuest: boolean
+  guestSession: GuestSession | null
+  showLoginPrompt: boolean
 }
 
-const initialState: UserState = {
-  uid: null,
-  email: null,
-  displayName: null,
-  photoURL: null,
+const initialState: AuthState = {
+  user: null,
   isAuthenticated: false,
   isLoading: true,
+  isGuest: false,
+  guestSession: null,
+  showLoginPrompt: false,
 }
 
 const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    setUser(state, action: PayloadAction<Omit<UserState, "isAuthenticated" | "isLoading">>) {
-      state.uid = action.payload.uid
-      state.email = action.payload.email
-      state.displayName = action.payload.displayName
-      state.photoURL = action.payload.photoURL
-      state.isAuthenticated = !!action.payload.uid
+    setUser(state, action: PayloadAction<User | null>) {
+      if (action.payload) {
+        state.user = action.payload
+        state.isAuthenticated = true
+        state.isGuest = false
+      } else {
+        state.user = null
+        state.isAuthenticated = false
+      }
+      state.isLoading = false
+    },
+    setGuestSession(state, action: PayloadAction<GuestSession>) {
+      state.guestSession = action.payload
+      state.isGuest = true
       state.isLoading = false
     },
     clearUser(state) {
-      state.uid = null
-      state.email = null
-      state.displayName = null
-      state.photoURL = null
+      state.user = null
       state.isAuthenticated = false
-      state.isLoading = false
+      state.isGuest = false
+      state.guestSession = null
     },
     setAuthLoading(state, action: PayloadAction<boolean>) {
       state.isLoading = action.payload
     },
+    setShowLoginPrompt(state, action: PayloadAction<boolean>) {
+      state.showLoginPrompt = action.payload
+    },
+    enableGuestMode(state, action: PayloadAction<GuestSession>) {
+      state.guestSession = action.payload
+      state.isGuest = true
+      state.isLoading = false
+      state.isAuthenticated = false
+    },
   },
 })
 
-export const { setUser, clearUser, setAuthLoading } = authSlice.actions
+export const {
+  setUser,
+  setGuestSession,
+  clearUser,
+  setAuthLoading,
+  setShowLoginPrompt,
+  enableGuestMode,
+} = authSlice.actions
+
 export default authSlice.reducer

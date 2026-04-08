@@ -1,15 +1,16 @@
-import { GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
+import { GoogleAuthProvider, signInWithPopup, signOut, User } from "firebase/auth"
 import { auth } from "./config"
 
 const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: "select_account" })
 
-export const signInWithGoogle = async (): Promise<void> => {
+export const signInWithGoogle = async (): Promise<{ user: User | null; error: Error | null }> => {
   try {
-    await signInWithPopup(auth, googleProvider)
+    const result = await signInWithPopup(auth, googleProvider)
+    return { user: result.user, error: null }
   } catch (error) {
     console.error("Google sign-in error:", error)
-    throw error
+    return { user: null, error: error as Error }
   }
 }
 
