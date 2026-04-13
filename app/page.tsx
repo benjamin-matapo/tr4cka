@@ -624,6 +624,70 @@ export default function HomePage() {
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
             <Card>
               <CardHeader>
+                <CardTitle>Account</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isAuthenticated ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4">
+                      {user?.photoURL ? (
+                        <img
+                          src={user.photoURL}
+                          alt={user.displayName || "User"}
+                          className="w-16 h-16 rounded-full"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+                          <span className="text-2xl font-bold text-primary">
+                            {user?.displayName?.charAt(0) || user?.email?.charAt(0) || "U"}
+                          </span>
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-semibold text-lg">{user?.displayName || "User"}</p>
+                        <p className="text-sm text-muted-foreground">{user?.email}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={handleSignOut}
+                        disabled={isSigningOut}
+                      >
+                        {isSigningOut ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <LogOut className="mr-2 h-4 w-4" />
+                        )}
+                        Sign Out
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+                        <span className="text-2xl font-bold text-muted-foreground">G</span>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-lg">Guest Mode</p>
+                        <p className="text-sm text-muted-foreground">Sign in to sync your tasks</p>
+                      </div>
+                    </div>
+                    <Button
+                      className="w-full"
+                      onClick={() => router.push("/login")}
+                    >
+                      Sign In with Google
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
                 <CardTitle>Data Management</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">

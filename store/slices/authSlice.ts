@@ -44,6 +44,7 @@ const authSlice = createSlice({
       state.isAuthenticated = false
       state.isGuest = false
       state.guestSession = null
+      state.showLoginPrompt = false
     },
     setAuthLoading(state, action: PayloadAction<boolean>) {
       state.isLoading = action.payload
@@ -56,6 +57,7 @@ const authSlice = createSlice({
       state.isGuest = true
       state.isLoading = false
       state.isAuthenticated = false
+      state.showLoginPrompt = action.payload.tasksCreated >= 3
     },
   },
 })

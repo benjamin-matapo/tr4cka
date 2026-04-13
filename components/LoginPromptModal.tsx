@@ -37,10 +37,10 @@ export function LoginPromptModal() {
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 50 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        className="fixed bottom-24 left-4 right-4 md:left-auto md:right-8 md:w-96 z-50"
+        exit={{ opacity: 0, y: 50 }}
+        className="fixed bottom-20 left-4 right-4 md:left-8 md:right-auto md:w-96 z-50"
       >
         <div className="bg-card border rounded-xl shadow-2xl p-5 relative overflow-hidden">
           <button
