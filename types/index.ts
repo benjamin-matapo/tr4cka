@@ -11,6 +11,7 @@ export interface Task {
   groupId?: string
   createdAt: number
   completedAt?: number
+  lastCompletedDate?: string | null
   userId: string
   isGuest?: boolean
 }

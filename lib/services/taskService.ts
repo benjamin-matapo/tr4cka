@@ -48,6 +48,7 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
           completedAt: data.completedAt instanceof Timestamp
             ? data.completedAt.toMillis()
             : undefined,
+          lastCompletedDate: data.lastCompletedDate || null,
           isGuest: false,
         }
       })
@@ -71,6 +72,7 @@ export const createTask = async (input: CreateTaskInput): Promise<string> => {
     userId: input.userId,
     createdAt: serverTimestamp(),
     completedAt: null,
+    lastCompletedDate: null,
     isGuest: input.isGuest || false,
   })
   return docRef.id
@@ -96,6 +98,7 @@ export const toggleTask = async (taskId: string, completed: boolean): Promise<vo
   await updateDoc(doc(db, "tasks", taskId), {
     completed,
     completedAt: completed ? serverTimestamp() : null,
+    lastCompletedDate: completed ? new Date().toISOString() : null,
   })
 }
 

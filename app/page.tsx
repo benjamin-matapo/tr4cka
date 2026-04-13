@@ -41,6 +41,7 @@ import { ProductivityGraph } from "@/components/ProductivityGraph"
 import { LoginPromptModal } from "@/components/LoginPromptModal"
 import { createTask, toggleTask as toggleTaskRemote, deleteTask as deleteTaskRemote, subscribeToUserTasks } from "@/lib/services/taskService"
 import { saveDailyProgress, fetchDailyProgressRange } from "@/lib/services/analyticsService"
+import { checkAndResetDailyTasks, resetGuestTasks } from "@/lib/services/taskResetService"
 import { signOutUser } from "@/lib/firebase/authService"
 import {
   getGuestId,
@@ -115,6 +116,12 @@ export default function HomePage() {
 
   useEffect(() => {
     if (isAuthenticated && user?.uid) {
+      checkAndResetDailyTasks(user.uid).then((result) => {
+        if (result.reset) {
+          console.log(`Daily reset: ${result.count} recurring tasks reset`)
+        }
+      })
+
       const unsubscribe = subscribeToUserTasks(user.uid)
       
       fetchDailyProgressRange(
@@ -127,8 +134,19 @@ export default function HomePage() {
 
       return () => unsubscribe()
     } else if (isGuest) {
+      const resetResult = resetGuestTasks()
+      if (resetResult.count > 0) {
+        console.log(`Daily reset: ${resetResult.count} recurring tasks reset`)
+      }
+      
       const guestTasks = getGuestTasks()
-      const guestGroups = getGuestGroups()
+      let guestGroups = getGuestGroups()
+      
+      if (guestGroups.length === 0) {
+        guestGroups = defaultGroups
+        setGuestGroups(defaultGroups)
+      }
+      
       dispatch(setTasks(guestTasks.map(t => ({ ...t, userId: getGuestId() }))))
       dispatch(setGroups(guestGroups))
     }
@@ -159,11 +177,22 @@ export default function HomePage() {
       updateGuestTask(taskId, {
         completed: newCompleted,
         completedAt: newCompleted ? Date.now() : undefined,
+        lastCompletedDate: newCompleted ? new Date().toISOString() : null,
       })
-      dispatch(updateTaskAction({ id: taskId, completed: newCompleted }))
+      dispatch(updateTaskAction({ 
+        id: taskId, 
+        completed: newCompleted,
+        completedAt: newCompleted ? Date.now() : undefined,
+        lastCompletedDate: newCompleted ? new Date().toISOString() : null,
+      }))
     } else if (isAuthenticated) {
       await toggleTaskRemote(taskId, newCompleted)
-      dispatch(updateTaskAction({ id: taskId, completed: newCompleted }))
+      dispatch(updateTaskAction({ 
+        id: taskId, 
+        completed: newCompleted,
+        completedAt: newCompleted ? Date.now() : undefined,
+        lastCompletedDate: newCompleted ? new Date().toISOString() : null,
+      }))
     }
 
     if (user?.uid) {
@@ -736,6 +765,12 @@ interface TaskFormProps {
   onCancel: () => void
 }
 
+const FORM_DEFAULT_GROUPS: Group[] = [
+  { id: "1", name: "Health", color: "bg-green-500", active: true, userId: "" },
+  { id: "2", name: "Work", color: "bg-blue-500", active: true, userId: "" },
+  { id: "3", name: "Personal", color: "bg-purple-500", active: true, userId: "" },
+]
+
 function TaskForm({ task, groups, onSubmit, onCancel }: TaskFormProps) {
   const [formData, setFormData] = useState({
     title: task?.title || "",
@@ -744,6 +779,8 @@ function TaskForm({ task, groups, onSubmit, onCancel }: TaskFormProps) {
     recurring: task?.recurring || "none" as const,
     groupId: task?.groupId || "",
   })
+
+  const displayGroups = groups.length > 0 ? groups : FORM_DEFAULT_GROUPS
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -804,14 +841,15 @@ function TaskForm({ task, groups, onSubmit, onCancel }: TaskFormProps) {
       <div>
         <Label htmlFor="group">Group</Label>
         <Select
-          value={formData.groupId}
-          onValueChange={(value) => setFormData((prev) => ({ ...prev, groupId: value }))}
+          value={formData.groupId || "none"}
+          onValueChange={(value) => setFormData((prev) => ({ ...prev, groupId: value === "none" ? "" : value }))}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select a group" />
+            <SelectValue placeholder="Select a group (optional)" />
           </SelectTrigger>
           <SelectContent>
-            {groups.map((group) => (
+            <SelectItem value="none">No Group</SelectItem>
+            {displayGroups.map((group) => (
               <SelectItem key={group.id} value={group.id}>
                 <div className="flex items-center gap-2">
                   <div className={`w-3 h-3 rounded-full ${group.color}`} />
