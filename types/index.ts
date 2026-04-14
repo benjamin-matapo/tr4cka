@@ -75,7 +75,9 @@ export interface CreateTaskInput {
   userId: string
   isGuest?: boolean
   description?: string
+  dueTime?: string
   recurring?: "none" | "daily" | "weekly" | "custom"
+  customInterval?: number
   groupId?: string
 }
 

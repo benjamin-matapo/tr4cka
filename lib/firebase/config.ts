@@ -33,10 +33,8 @@ function initializeFirebase() {
   }
 }
 
-if (typeof window !== "undefined") {
-  initializeFirebase()
-}
+initializeFirebase()
 
-export const auth = authInstance
-export const db = dbInstance
+export const auth = authInstance as unknown as ReturnType<typeof getAuth>
+export const db = dbInstance as unknown as ReturnType<typeof getFirestore>
 export { app, isFirebaseConfigured }
