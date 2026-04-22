@@ -436,53 +436,84 @@ export default function HomePage() {
     switch (activeTab) {
       case "today":
         return (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>Today's Progress</span>
-                  <span className={`text-2xl font-bold ${getProgressColorText(todayProgress)}`}>
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="space-y-6"
+          >
+            <Card className="border-2 bg-gradient-to-br from-card to-card/50 shadow-lg">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center justify-between text-xl">
+                  <span className="font-semibold tracking-tight">Today's Progress</span>
+                  <motion.span 
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+                    className={`text-3xl font-bold ${getProgressColorText(todayProgress)}`}
+                  >
                     {Math.round(todayProgress)}%
-                  </span>
+                  </motion.span>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2">
-                  <Progress value={todayProgress} className="h-3" />
-                  <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>
+                <div className="space-y-3">
+                  <Progress value={todayProgress} className="h-4 shadow-inner" />
+                  <div className="flex justify-between text-sm font-medium">
+                    <span className="text-muted-foreground">
                       {completedToday} of {filteredTasks.length} tasks completed
                     </span>
-                    <span>{filteredTasks.length - completedToday} remaining</span>
+                    <span className={filteredTasks.length - completedToday > 0 ? "text-orange-500" : "text-green-500"}>
+                      {filteredTasks.length - completedToday} remaining
+                    </span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Button
-              onClick={() => {
-                setEditingTask(null)
-                setShowTaskDialog(true)
-              }}
-              className="w-full"
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Task
-            </Button>
+              <Button
+                onClick={() => {
+                  setEditingTask(null)
+                  setShowTaskDialog(true)
+                }}
+                className="w-full h-12 text-base font-medium shadow-md hover:shadow-lg transition-all duration-200"
+                size="lg"
+              >
+                <Plus className="mr-2 h-5 w-5" />
+                Add New Task
+              </Button>
+            </motion.div>
 
             <div className="space-y-3">
               {filteredTasks.length === 0 ? (
-                <Card>
-                  <CardContent className="py-12 text-center">
-                    <CheckCircle2 className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="font-medium mb-2">No tasks yet</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Create your first task to start tracking your progress
-                    </p>
-                  </CardContent>
-                </Card>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <Card className="border-2 border-dashed">
+                    <CardContent className="py-16 text-center">
+                      <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+                      >
+                        <CheckCircle2 className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                      </motion.div>
+                      <h3 className="text-lg font-semibold mb-2">No tasks yet</h3>
+                      <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+                        Create your first task to start tracking your daily progress
+                      </p>
+                    </CardContent>
+                  </Card>
+                </motion.div>
               ) : (
-                filteredTasks.map((task) => {
+                filteredTasks.map((task, index) => {
                   const group = groups.find((g) => g.id === task.groupId)
                   return (
                     <motion.div
@@ -490,45 +521,60 @@ export default function HomePage() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20 }}
+                      transition={{ delay: index * 0.05, duration: 0.3 }}
                     >
-                      <Card className={`transition-all ${task.completed ? "opacity-60" : ""}`}>
-                        <CardContent className="p-4 cursor-pointer" onClick={() => handleToggleTask(task.id)}>
-                          <div className="flex items-start gap-3">
+                      <Card 
+                        className={`transition-all duration-200 hover:shadow-md ${task.completed ? "opacity-60 bg-muted/30" : "hover:scale-[1.01]"}`}
+                      >
+                        <CardContent 
+                          className="p-4 cursor-pointer" 
+                          onClick={() => handleToggleTask(task.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => e.key === 'Enter' && handleToggleTask(task.id)}
+                          aria-label={`Toggle task: ${task.title}`}
+                        >
+                          <div className="flex items-start gap-4">
                             <div className="flex-shrink-0 mt-0.5">
-                              {task.completed ? (
-                                <CheckCircle2 className="h-6 w-6 text-green-500" />
-                              ) : (
-                                <Circle className="h-6 w-6" />
-                              )}
+                              <motion.div
+                                whileHover={{ scale: 1.1 }}
+                                whileTap={{ scale: 0.9 }}
+                              >
+                                {task.completed ? (
+                                  <CheckCircle2 className="h-7 w-7 text-green-500 drop-shadow-sm" />
+                                ) : (
+                                  <Circle className="h-7 w-7 text-muted-foreground hover:text-primary transition-colors" />
+                                )}
+                              </motion.div>
                             </div>
 
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className={`font-medium ${task.completed ? "line-through" : ""}`}>
+                                <h3 className={`font-semibold text-base ${task.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
                                   {task.title}
                                 </h3>
                                 {group && (
-                                  <Badge variant="secondary" className={`${group.color} text-white`}>
+                                  <Badge variant="secondary" className={`${group.color} text-white text-xs font-medium px-2.5 py-0.5`}>
                                     {group.name}
                                   </Badge>
                                 )}
                               </div>
 
                               {task.description && (
-                                <p className="text-sm text-muted-foreground mt-1">{task.description}</p>
+                                <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{task.description}</p>
                               )}
 
-                              <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-4 mt-2.5 text-xs text-muted-foreground">
                                 {task.dueTime && (
-                                  <div className="flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    <span>{task.dueTime}</span>
+                                  <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-full">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    <span className="font-medium">{task.dueTime}</span>
                                   </div>
                                 )}
                                 {task.recurring !== "none" && (
-                                  <div className="flex items-center gap-1">
-                                    <Repeat className="h-3 w-3" />
-                                    <span className="capitalize">{task.recurring}</span>
+                                  <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-full">
+                                    <Repeat className="h-3.5 w-3.5" />
+                                    <span className="font-medium capitalize">{task.recurring}</span>
                                   </div>
                                 )}
                               </div>
@@ -538,17 +584,21 @@ export default function HomePage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                className="hover:bg-accent"
                                 onClick={() => {
                                   setEditingTask(task)
                                   setShowTaskDialog(true)
                                 }}
+                                aria-label="Edit task"
                               >
                                 <Edit3 className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                className="hover:bg-destructive/10 hover:text-destructive"
                                 onClick={() => handleDeleteTask(task.id)}
+                                aria-label="Delete task"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -572,62 +622,91 @@ export default function HomePage() {
 
       case "groups":
         return (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-            <Button
-              onClick={() => {
-                setEditingGroup(null)
-                setShowGroupDialog(true)
-              }}
-              className="w-full"
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            transition={{ duration: 0.4 }}
+            className="space-y-6"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Group
-            </Button>
+              <Button
+                onClick={() => {
+                  setEditingGroup(null)
+                  setShowGroupDialog(true)
+                }}
+                className="w-full h-12 text-base font-medium shadow-md hover:shadow-lg transition-all duration-200"
+                size="lg"
+              >
+                <Plus className="mr-2 h-5 w-5" />
+                Add New Group
+              </Button>
+            </motion.div>
 
             {groups.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <p className="text-muted-foreground">No groups yet</p>
-                </CardContent>
-              </Card>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
+                <Card className="border-2 border-dashed">
+                  <CardContent className="py-16 text-center">
+                    <p className="text-muted-foreground text-lg font-medium">No groups yet</p>
+                    <p className="text-sm text-muted-foreground mt-1">Create groups to organize your tasks</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ) : (
               <div className="space-y-3">
-                {groups.map((group) => (
-                  <Card key={group.id}>
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-4 h-4 rounded-full ${group.color}`} />
-                          <div>
-                            <h3 className="font-medium">{group.name}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {tasks.filter((t) => t.groupId === group.id).length} tasks
-                            </p>
+                {groups.map((group, index) => (
+                  <motion.div
+                    key={group.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.05, duration: 0.3 }}
+                  >
+                    <Card className="hover:shadow-md transition-shadow duration-200">
+                      <CardContent className="p-5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className={`w-5 h-5 rounded-full ${group.color} shadow-sm ring-2 ring-offset-2 ring-background`} />
+                            <div>
+                              <h3 className="font-semibold text-base">{group.name}</h3>
+                              <p className="text-sm text-muted-foreground">
+                                {tasks.filter((t) => t.groupId === group.id).length} task{tasks.filter((t) => t.groupId === group.id).length !== 1 ? 's' : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant={group.active ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => handleToggleGroup(group.id)}
+                              className="font-medium"
+                            >
+                              {group.active ? "Active" : "Inactive"}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="hover:bg-accent"
+                              onClick={() => {
+                                setEditingGroup(group)
+                                setShowGroupDialog(true)
+                              }}
+                              aria-label={`Edit group ${group.name}`}
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </Button>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleToggleGroup(group.id)}
-                          >
-                            {group.active ? "Active" : "Inactive"}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditingGroup(group)
-                              setShowGroupDialog(true)
-                            }}
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
                 ))}
               </div>
             )}

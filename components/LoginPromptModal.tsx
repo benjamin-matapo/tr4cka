@@ -37,45 +37,55 @@ export function LoginPromptModal() {
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 30, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 30, scale: 0.95 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
         className="fixed bottom-24 left-4 right-4 md:left-auto md:right-8 md:w-96 z-50"
+        role="alert"
+        aria-labelledby="login-prompt-title"
       >
-        <div className="bg-card border rounded-xl shadow-2xl p-5 relative overflow-hidden">
+        <div className="bg-gradient-to-br from-card to-card/80 border-2 shadow-2xl rounded-2xl p-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2" />
           <button
             onClick={handleDismiss}
-            className="absolute top-3 right-3 p-1 rounded-full hover:bg-accent transition-colors"
+            className="absolute top-3 right-3 p-2 rounded-full hover:bg-accent transition-colors z-10"
+            aria-label="Dismiss"
           >
             <X className="h-4 w-4 text-muted-foreground" />
           </button>
           
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <Mail className="h-5 w-5 text-primary" />
-              </div>
+          <div className="space-y-5 relative z-10">
+            <div className="flex items-center gap-4">
+              <motion.div
+                initial={{ scale: 0, rotate: -180 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+                className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center shadow-lg"
+              >
+                <Mail className="h-6 w-6 text-primary" />
+              </motion.div>
               <div>
-                <h3 className="font-semibold text-foreground">Save your tasks</h3>
-                <p className="text-sm text-muted-foreground">Sign in to sync across devices</p>
+                <h3 id="login-prompt-title" className="font-bold text-lg text-foreground">Save your tasks</h3>
+                <p className="text-sm text-muted-foreground font-medium">Sign in to sync across devices</p>
               </div>
             </div>
 
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Your tasks are currently saved locally. Sign in with Google to backup your data and access it from anywhere.
             </p>
 
-            <div className="flex gap-3">
+            <div className="flex gap-3 pt-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 font-medium"
                 onClick={handleDismiss}
                 disabled={isLoading}
               >
                 Later
               </Button>
               <Button
-                className="flex-1"
+                className="flex-1 font-medium shadow-md hover:shadow-lg transition-all"
                 onClick={handleLogin}
                 disabled={isLoading}
               >
