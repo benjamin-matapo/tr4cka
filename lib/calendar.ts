@@ -1,5 +1,6 @@
 import { format } from "date-fns"
 import type { Task } from "@/types"
+import { parseDateKey, toDateKey } from "./dates"
 
 export type CalendarReminder = "start" | "10" | "30" | "none"
 
@@ -43,6 +44,26 @@ export function nextOccurrence(task: Task, now: Date = new Date(), dueTime = tas
     target.setDate(target.getDate() + ((weekday - target.getDay() + 7) % 7))
     candidate = target
   }
+  if (task.schedule === "custom") {
+    if (task.recurrenceDates?.length) {
+      const nextDateKey = task.recurrenceDates
+        .filter((dateKey) => dateKey >= toDateKey(candidate))
+        .sort()[0]
+      if (nextDateKey) {
+        candidate = localDateTime(parseDateKey(nextDateKey), dueTime)
+      }
+    } else if (task.recurrenceDays?.length) {
+      const target = new Date(candidate)
+      for (let offset = 0; offset <= 7; offset += 1) {
+        const possible = new Date(candidate)
+        possible.setDate(candidate.getDate() + offset)
+        if (task.recurrenceDays.includes(possible.getDay())) {
+          candidate = possible
+          break
+        }
+      }
+    }
+  }
 
   const earliest = localDateTime(startDate, dueTime)
   if (candidate < earliest) candidate = earliest
@@ -60,6 +81,15 @@ export function nextOccurrence(task: Task, now: Date = new Date(), dueTime = tas
 export function recurrenceRule(task: Task): string | null {
   if (task.schedule === "daily") return "RRULE:FREQ=DAILY"
   if (task.schedule === "once") return null
+  if (task.schedule === "custom") {
+    if (task.recurrenceDates?.length) {
+      return `RDATE;VALUE=DATE:${task.recurrenceDates.map((date) => date.replaceAll("-", "")).join(",")}`
+    }
+    if (task.recurrenceDays?.length) {
+      const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+      return `RRULE:FREQ=WEEKLY;BYDAY=${task.recurrenceDays.map((day) => days[day]).join(",")}`
+    }
+  }
   if (task.schedule === "weekly") {
     const start = task.startDate ? new Date(task.startDate) : new Date(task.createdAt)
     const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]

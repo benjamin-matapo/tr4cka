@@ -6,11 +6,13 @@ export interface Task {
   description?: string
   completed: boolean
   dueTime?: string
-  schedule?: "daily" | "weekly" | "once"
+  schedule?: "daily" | "weekly" | "once" | "custom"
   startDate?: number
   completedOn?: string | null
   recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
+  recurrenceDays?: number[]
+  recurrenceDates?: string[]
   groupId?: string
   createdAt: number
   completedAt?: number
@@ -70,10 +72,12 @@ export interface CreateTaskInput {
   userId: string
   description?: string
   dueTime?: string
-  schedule?: "daily" | "weekly" | "once"
+  schedule?: "daily" | "weekly" | "once" | "custom"
   startDate?: number
   recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
+  recurrenceDays?: number[]
+  recurrenceDates?: string[]
   groupId?: string
   calendarAddedAt?: number
 }
@@ -84,10 +88,12 @@ export interface UpdateTaskInput {
   title?: string
   description?: string
   dueTime?: string
-  schedule?: "daily" | "weekly" | "once"
+  schedule?: "daily" | "weekly" | "once" | "custom"
   startDate?: number
   completedOn?: string | null
   recurring?: "none" | "daily" | "weekly" | "custom"
+  recurrenceDays?: number[]
+  recurrenceDates?: string[]
   groupId?: string
   calendarAddedAt?: number
 }

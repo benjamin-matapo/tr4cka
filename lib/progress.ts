@@ -20,6 +20,13 @@ export function tasksForDate(tasks: Task[], date: Date): Task[] {
       return getDay(start) === getDay(date)
     }
 
+    if (schedule === "custom") {
+      if (task.recurrenceDates?.length) {
+        return task.recurrenceDates.includes(dateKey)
+      }
+      return (task.recurrenceDays || []).includes(getDay(date))
+    }
+
     if (schedule === "once") {
       if (task.completedOn && dateKey > task.completedOn) return false
       return true
