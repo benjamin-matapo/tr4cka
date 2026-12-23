@@ -5,6 +5,7 @@ import {
   User,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
 } from "firebase/auth"
 import { auth } from "./config"
 
@@ -34,15 +35,25 @@ export const signInWithEmail = async (email: string, password: string): Promise<
   try {
     const result = await signInWithEmailAndPassword(auth, email, password)
     return { user: result.user, error: null }
-  } catch (error: any) {
-    try {
-      if (error?.code === "auth/invalid-credential" || error?.code === "auth/user-not-found") {
-        const result = await createUserWithEmailAndPassword(auth, email, password)
-        return { user: result.user, error: null }
-      }
-    } catch (createError) {
-      return { user: null, error: createError as Error }
-    }
+  } catch (error) {
     return { user: null, error: error as Error }
+  }
+}
+
+export const createAccount = async (email: string, password: string): Promise<{ user: User | null; error: Error | null }> => {
+  try {
+    const result = await createUserWithEmailAndPassword(auth, email, password)
+    return { user: result.user, error: null }
+  } catch (error) {
+    return { user: null, error: error as Error }
+  }
+}
+
+export const sendPasswordReset = async (email: string): Promise<Error | null> => {
+  try {
+    await sendPasswordResetEmail(auth, email)
+    return null
+  } catch (error) {
+    return error as Error
   }
 }

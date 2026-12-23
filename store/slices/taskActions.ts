@@ -1,7 +1,7 @@
-import { v4 as uuidv4 } from "uuid"
+import { toDateKey } from "@/lib/dates"
 import type { AppDispatch, RootState } from "@/store"
 import type { Task, CreateTaskInput } from "@/types"
-import { addTask, removeTask, setError, setSyncing, setTasks, updateTask } from "./taskSlice"
+import { setError, setSyncing, clearLoadedState } from "./taskSlice"
 import {
   createTask as createTaskFirestore,
   deleteTask as deleteTaskFirestore,
@@ -9,99 +9,57 @@ import {
   toggleTask as toggleTaskFirestore,
   updateTask as updateTaskFirestore,
 } from "@/lib/firebase/taskService"
-
-const GUEST_STORAGE_KEY = "tr4cka_guest_tasks"
-
-const loadGuestTasksFromStorage = (): Task[] => {
-  try {
-    const stored = localStorage.getItem(GUEST_STORAGE_KEY)
-    return stored ? (JSON.parse(stored) as Task[]) : []
-  } catch {
-    return []
-  }
-}
-
-const saveGuestTasks = (tasks: Task[]) => {
-  try {
-    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(tasks))
-  } catch {
-    // no-op: localStorage can fail in private mode/quota issues
-  }
-}
-
-export const loadGuestTasksAction = () => (dispatch: AppDispatch) => {
-  dispatch(setTasks(loadGuestTasksFromStorage()))
-}
+import { subscribeToUserGroups } from "@/lib/firebase/groupService"
+import { subscribeToUserProgress } from "@/lib/firebase/progressService"
 
 export const createTaskAction =
-  (params: Omit<CreateTaskInput, "userId"> & { uid?: string | null; isGuest?: boolean }) =>
-  async (dispatch: AppDispatch, getState: () => RootState) => {
+  (params: Omit<CreateTaskInput, "userId"> & { uid: string }) =>
+  async (dispatch: AppDispatch) => {
     const { uid, ...rest } = params
-    if (uid) {
+    try {
       await createTaskFirestore({ ...rest, userId: uid })
-      return
+    } catch (error) {
+      dispatch(setError(`Could not create task: ${error instanceof Error ? error.message : String(error)}`))
     }
-
-    const newTask: Task = {
-      id: uuidv4(),
-      title: rest.title,
-      description: rest.description,
-      completed: false,
-      dueTime: rest.dueTime,
-      recurring: rest.recurring || "none",
-      groupId: rest.groupId,
-      customInterval: rest.customInterval,
-      userId: "guest",
-      createdAt: Date.now(),
-      completedAt: undefined,
-      lastCompletedDate: null,
-      isGuest: true,
-    }
-    dispatch(addTask(newTask))
-    saveGuestTasks(getState().tasks.tasks)
   }
 
 export const toggleTaskAction =
-  (taskId: string, completed: boolean, uid?: string | null) =>
+  (taskId: string, completed: boolean, uid?: string | null, date?: string) =>
   async (dispatch: AppDispatch, getState: () => RootState) => {
-    if (uid) {
-      await toggleTaskFirestore(taskId, completed)
-      return
-    }
-
-    dispatch(
-      updateTask({
-        id: taskId,
+    if (!uid) throw new Error("Sign-in required")
+    const task = getState().tasks.tasks.find((item) => item.id === taskId)
+    try {
+      await toggleTaskFirestore(
+        taskId,
         completed,
-        completedAt: completed ? Date.now() : undefined,
-        lastCompletedDate: completed ? new Date().toISOString() : null,
-      }),
-    )
-    saveGuestTasks(getState().tasks.tasks)
+        date || toDateKey(new Date()),
+        task?.schedule || "daily",
+      )
+    } catch (error) {
+      dispatch(setError(`Could not update task: ${error instanceof Error ? error.message : String(error)}`))
+    }
   }
 
 export const updateTaskAction =
   (taskId: string, updates: Partial<Task>, uid?: string | null) =>
-  async (dispatch: AppDispatch, getState: () => RootState) => {
-    if (uid) {
+  async (dispatch: AppDispatch) => {
+    if (!uid) throw new Error("Sign-in required")
+    try {
       await updateTaskFirestore({ id: taskId, ...updates })
-      return
+    } catch (error) {
+      dispatch(setError(`Could not update task: ${error instanceof Error ? error.message : String(error)}`))
     }
-
-    dispatch(updateTask({ id: taskId, ...updates }))
-    saveGuestTasks(getState().tasks.tasks)
   }
 
 export const deleteTaskAction =
   (taskId: string, uid?: string | null) =>
-  async (dispatch: AppDispatch, getState: () => RootState) => {
-    if (uid) {
+  async (dispatch: AppDispatch) => {
+    if (!uid) throw new Error("Sign-in required")
+    try {
       await deleteTaskFirestore(taskId)
-      return
+    } catch (error) {
+      dispatch(setError(`Could not delete task: ${error instanceof Error ? error.message : String(error)}`))
     }
-
-    dispatch(removeTask(taskId))
-    saveGuestTasks(getState().tasks.tasks)
   }
 
 export const subscribeToTasksAction =
@@ -115,3 +73,18 @@ export const subscribeToTasksAction =
       return () => {}
     }
   }
+
+export const subscribeToUserDataAction =
+    (uid: string) =>
+    (dispatch: AppDispatch): (() => void) => {
+      dispatch(clearLoadedState())
+      dispatch(setSyncing(true))
+      const unsubscribeTasks = subscribeToUserTasks(uid)
+      const unsubscribeGroups = subscribeToUserGroups(uid)
+      const unsubscribeProgress = subscribeToUserProgress(uid)
+      return () => {
+        unsubscribeTasks()
+        unsubscribeGroups()
+        unsubscribeProgress()
+      }
+    }

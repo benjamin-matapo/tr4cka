@@ -7,6 +7,9 @@ interface TaskState {
   isSyncing: boolean
   lastSyncedAt: number | null
   error: string | null
+  tasksLoaded: boolean
+  groupsLoaded: boolean
+  progressLoaded: boolean
 }
 
 const initialState: TaskState = {
@@ -15,6 +18,9 @@ const initialState: TaskState = {
   isSyncing: false,
   lastSyncedAt: null,
   error: null,
+  tasksLoaded: false,
+  groupsLoaded: false,
+  progressLoaded: false,
 }
 
 const taskSlice = createSlice({
@@ -49,6 +55,20 @@ const taskSlice = createSlice({
     setGroups(state, action: PayloadAction<Group[]>) {
       state.groups = action.payload
     },
+    setTasksLoaded(state) {
+      state.tasksLoaded = true
+    },
+    setGroupsLoaded(state) {
+      state.groupsLoaded = true
+    },
+    setProgressLoaded(state) {
+      state.progressLoaded = true
+    },
+    clearLoadedState(state) {
+      state.tasksLoaded = false
+      state.groupsLoaded = false
+      state.progressLoaded = false
+    },
     addGroup(state, action: PayloadAction<Group>) {
       state.groups.push(action.payload)
     },
@@ -82,6 +102,10 @@ export const {
   setSyncing,
   setError,
   setGroups,
+  setTasksLoaded,
+  setGroupsLoaded,
+  setProgressLoaded,
+  clearLoadedState,
   addGroup,
   updateGroup,
   removeGroup,

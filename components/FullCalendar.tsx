@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react"
 import { motion } from "framer-motion"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isToday, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, isBefore, isAfter } from "date-fns"
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isToday, addMonths, subMonths, startOfWeek, endOfWeek, isAfter } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAppSelector } from "@/store/hooks"
-import type { DailyProgress, Task } from "@/types"
+import { useToday } from "@/hooks/useToday"
+import { toDateKey } from "@/lib/dates"
 
 interface FullCalendarProps {
   onDateClick?: (date: Date) => void
@@ -15,8 +16,8 @@ interface FullCalendarProps {
 
 export function FullCalendar({ onDateClick }: FullCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date())
-  const { tasks } = useAppSelector((state) => state.tasks)
   const { historicalData } = useAppSelector((state) => state.analytics)
+  const today = useToday()
 
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(currentMonth)
@@ -28,27 +29,13 @@ export function FullCalendar({ onDateClick }: FullCalendarProps) {
   }, [currentMonth])
 
   const getCompletionForDate = (date: Date): { rate: number | null; completed: number; total: number } => {
-    const dateStr = format(date, "yyyy-MM-dd")
-    const today = format(new Date(), "yyyy-MM-dd")
-    
-    if (dateStr === today) {
-      const total = tasks.length
-      const completed = tasks.filter((t) => t.completed).length
+    const dateStr = toDateKey(date)
+    const record = historicalData.find((d) => d.date === dateStr)
+    if (record && record.totalTasks > 0) {
       return {
-        rate: total === 0 ? null : Math.round((completed / total) * 100),
-        completed,
-        total,
-      }
-    }
-    
-    if (isBefore(date, new Date(today))) {
-      const record = historicalData.find((d) => d.date === dateStr)
-      if (record) {
-        return {
-          rate: record.completionRate,
-          completed: record.completedTasks,
-          total: record.totalTasks,
-        }
+        rate: record.completionRate ?? Math.round((record.completedTasks / record.totalTasks) * 100),
+        completed: record.completedTasks,
+        total: record.totalTasks,
       }
     }
     
@@ -119,11 +106,11 @@ export function FullCalendar({ onDateClick }: FullCalendarProps) {
             const { rate, completed, total } = getCompletionForDate(day)
             const isCurrentMonth = isSameMonth(day, currentMonth)
             const isSelected = isToday(day)
-            const isFuture = isAfter(day, new Date())
+            const isFuture = isAfter(day, today)
             
             return (
               <motion.button
-                key={day.toISOString()}
+                key={toDateKey(day)}
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: index * 0.01, duration: 0.2 }}

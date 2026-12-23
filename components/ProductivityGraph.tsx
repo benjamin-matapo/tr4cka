@@ -10,6 +10,7 @@ import { setSelectedFilter, setChartData, setAverageCompletion, setCurrentStreak
 import { calculateAnalyticsData, calculateAverageCompletionRate, calculateStreak, getDateRangeForFilter } from "@/lib/services/analyticsService"
 import type { TimeFilter, AnalyticsDataPoint } from "@/types"
 import { TrendingUp, TrendingDown, Minus, Flame, Target } from "lucide-react"
+import { addLocalDays } from "@/lib/dates"
 
 const filters: { value: TimeFilter; label: string }[] = [
   { value: "7d", label: "7 Days" },
@@ -32,21 +33,20 @@ export function ProductivityGraph() {
   }, [historicalData, selectedFilter, dispatch])
 
   const trend = useMemo(() => {
-    if (chartData.length < 2) return { direction: "stable" as const, value: 0 }
-    
-    const midpoint = Math.floor(chartData.length / 2)
-    const firstHalf = chartData.slice(0, midpoint)
-    const secondHalf = chartData.slice(midpoint)
-    
-    const firstAvg = firstHalf.reduce((a, b) => a + b.completionRate, 0) / firstHalf.length
-    const secondAvg = secondHalf.reduce((a, b) => a + b.completionRate, 0) / secondHalf.length
-    
-    const diff = secondAvg - firstAvg
+    const { startDate, endDate } = getDateRangeForFilter(selectedFilter)
+    const dayCount = Math.max(1, Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1)
+    const previousEnd = addLocalDays(startDate, -1)
+    const previousStart = addLocalDays(previousEnd, -(dayCount - 1))
+    const selected = historicalData.filter((record) => record.date >= startDate && record.date <= endDate && record.totalTasks > 0)
+    const previous = historicalData.filter((record) => record.date >= previousStart && record.date <= previousEnd && record.totalTasks > 0)
+    const average = (records: typeof historicalData) =>
+      records.length === 0 ? 0 : records.reduce((sum, record) => sum + record.completionRate, 0) / records.length
+    const diff = average(selected) - average(previous)
     return {
       direction: diff > 5 ? "up" as const : diff < -5 ? "down" as const : "stable" as const,
       value: Math.abs(Math.round(diff)),
     }
-  }, [chartData])
+  }, [historicalData, selectedFilter])
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr)

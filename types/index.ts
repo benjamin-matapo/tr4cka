@@ -6,14 +6,16 @@ export interface Task {
   description?: string
   completed: boolean
   dueTime?: string
-  recurring: "none" | "daily" | "weekly" | "custom"
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
+  completedOn?: string | null
+  recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
   groupId?: string
   createdAt: number
   completedAt?: number
   lastCompletedDate?: string | null
   userId: string
-  isGuest?: boolean
 }
 
 export interface Group {
@@ -35,6 +37,8 @@ export interface DailyProgress {
   id: string
   userId: string
   date: string
+  v?: number
+  items?: Record<string, { title: string; done: boolean }>
   totalTasks: number
   completedTasks: number
   completionRate: number
@@ -48,16 +52,6 @@ export interface User {
   photoURL: string | null
 }
 
-export interface GuestSession {
-  guestId: string
-  createdAt: number
-  tasksCreated: number
-}
-
-export interface MergeResult {
-  merged: number
-  failed: number
-}
 
 export type TimeFilter = "7d" | "14d" | "30d" | "365d"
 
@@ -73,9 +67,10 @@ export type TaskStatus = "pending" | "completed"
 export interface CreateTaskInput {
   title: string
   userId: string
-  isGuest?: boolean
   description?: string
   dueTime?: string
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
   recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
   groupId?: string
@@ -87,6 +82,9 @@ export interface UpdateTaskInput {
   title?: string
   description?: string
   dueTime?: string
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
+  completedOn?: string | null
   recurring?: "none" | "daily" | "weekly" | "custom"
   groupId?: string
 }

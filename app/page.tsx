@@ -33,30 +33,24 @@ import { Textarea } from "@/components/ui/textarea"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { format } from "date-fns"
 import { useAppSelector, useAppDispatch } from "@/store/hooks"
-import { setTasks, setGroups, addGroup } from "@/store/slices/taskSlice"
-import { setShowLoginPrompt, clearUser } from "@/store/slices/authSlice"
-import { setHistoricalData } from "@/store/slices/analyticsSlice"
+import { setTasks, setGroups, addGroup, updateGroup as updateGroupState, setError, clearTasks } from "@/store/slices/taskSlice"
+import { clearUser } from "@/store/slices/authSlice"
 import { FullCalendar } from "@/components/FullCalendar"
 import { ProductivityGraph } from "@/components/ProductivityGraph"
-import { LoginPromptModal } from "@/components/LoginPromptModal"
-import { saveDailyProgress, fetchDailyProgressRange } from "@/lib/services/analyticsService"
-import { signInWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase/authService"
-import { useDateChange } from "@/hooks/useDateChange"
-import { checkAndResetIfNeeded, getGuestHistory, saveCurrentDaySnapshot } from "@/lib/resetService"
+import { signOutUser } from "@/lib/firebase/authService"
+import { createGroup, updateGroup } from "@/lib/firebase/groupService"
+import { useToday } from "@/hooks/useToday"
+import { toDateKey } from "@/lib/dates"
+import { tasksForDate } from "@/lib/progress"
 import {
   createTaskAction as createTaskThunk,
   deleteTaskAction as deleteTaskThunk,
   subscribeToTasksAction,
+  subscribeToUserDataAction,
   toggleTaskAction as toggleTaskThunk,
   updateTaskAction as updateTaskThunk,
 } from "@/store/slices/taskActions"
-import {
-  getGuestId,
-  getGuestTasks,
-  getGuestGroups,
-  setGuestGroups,
-  shouldPromptLogin,
-} from "@/lib/services/guestService"
+import { deleteAllUserData } from "@/lib/firebase/taskService"
 import type { Task, Group, CreateTaskInput } from "@/types"
 import { v4 as uuidv4 } from "uuid"
 
@@ -83,8 +77,10 @@ const defaultGroups: Group[] = [
 export default function HomePage() {
   const dispatch = useAppDispatch()
   const router = useRouter()
-  const { user, isAuthenticated, isGuest, showLoginPrompt } = useAppSelector((state) => state.auth)
-  const { tasks, groups } = useAppSelector((state) => state.tasks)
+  const { user, isAuthenticated, isLoading: authLoading } = useAppSelector((state) => state.auth)
+  const { tasks, groups, error: dataError } = useAppSelector((state) => state.tasks)
+  const { historicalData } = useAppSelector((state) => state.analytics)
+  const today = useToday()
 
   const [activeTab, setActiveTab] = useState("today")
   const [darkMode, setDarkMode] = useState(false)
@@ -94,10 +90,6 @@ export default function HomePage() {
   const [editingGroup, setEditingGroup] = useState<Group | null>(null)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
-  const [showEmailLogin, setShowEmailLogin] = useState(false)
-  const [emailInput, setEmailInput] = useState("")
-  const [passwordInput, setPasswordInput] = useState("")
-  const [isSigningIn, setIsSigningIn] = useState(false)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -120,76 +112,14 @@ export default function HomePage() {
   }, [darkMode])
 
   useEffect(() => {
-    if (isAuthenticated && user?.uid) {
-      const unsubscribe = dispatch(subscribeToTasksAction(user.uid))
-      
-      fetchDailyProgressRange(
-        user.uid,
-        new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-        new Date().toISOString().split("T")[0]
-      ).then((data) => {
-        dispatch(setHistoricalData(data))
-      })
-
-      return () => unsubscribe()
-    } else if (isGuest) {
-      const guestTasks = getGuestTasks()
-      let guestGroups = getGuestGroups()
-      
-      if (guestGroups.length === 0) {
-        guestGroups = defaultGroups
-        setGuestGroups(defaultGroups)
-      }
-      
-      dispatch(setTasks(guestTasks.map(t => ({ ...t, userId: getGuestId() }))))
-      dispatch(setGroups(guestGroups))
-      const guestHistory = getGuestHistory().map((entry) => ({
-        id: `guest_${entry.date}`,
-        userId: getGuestId(),
-        date: entry.date,
-        totalTasks: entry.totalTasks,
-        completedTasks: entry.completedTasks,
-        completionRate: entry.completionRate,
-        timestamp: Date.now(),
-      }))
-      dispatch(setHistoricalData(guestHistory))
+    if (!authLoading && !isAuthenticated) {
+      router.replace("/login")
+      return
     }
-  }, [isAuthenticated, isGuest, user?.uid, dispatch])
-
-  const runDailyReset = useCallback(() => {
-    checkAndResetIfNeeded(tasks, user?.uid, dispatch).catch(() => {})
-  }, [dispatch, tasks, user?.uid])
-
-  useEffect(() => {
-    runDailyReset()
-  }, [runDailyReset])
-
-  useDateChange(runDailyReset)
-
-  useEffect(() => {
-    saveCurrentDaySnapshot(tasks, user?.uid).catch(() => {})
-
-    const interval = setInterval(() => {
-      saveCurrentDaySnapshot(tasks, user?.uid).catch(() => {})
-    }, 5 * 60 * 1000)
-
-    return () => clearInterval(interval)
-  }, [tasks, user?.uid])
-
-  useEffect(() => {
-    if (!isGuest) return
-    const guestId = getGuestId()
-    const history = getGuestHistory().map((entry) => ({
-      id: `guest_${entry.date}`,
-      userId: guestId,
-      date: entry.date,
-      totalTasks: entry.totalTasks,
-      completedTasks: entry.completedTasks,
-      completionRate: entry.completionRate,
-      timestamp: Date.now(),
-    }))
-    dispatch(setHistoricalData(history))
-  }, [dispatch, isGuest, tasks])
+    if (isAuthenticated && user?.uid) {
+      return dispatch(subscribeToUserDataAction(user.uid))
+    }
+  }, [authLoading, isAuthenticated, user?.uid, dispatch, router])
 
   const handleSignOut = async () => {
     setIsSigningOut(true)
@@ -198,38 +128,12 @@ export default function HomePage() {
         await signOutUser()
       }
       dispatch(clearUser())
+      dispatch(clearTasks())
       router.push("/login")
     } catch (error) {
-      console.error("Sign out failed:", error)
+      dispatch(setError(`Could not sign out: ${error instanceof Error ? error.message : String(error)}`))
     } finally {
       setIsSigningOut(false)
-    }
-  }
-
-  const handleGoogleSignIn = async () => {
-    setIsSigningIn(true)
-    try {
-      const result = await signInWithGoogle()
-      if (result?.user) {
-        dispatch(setShowLoginPrompt(false))
-      }
-    } finally {
-      setIsSigningIn(false)
-    }
-  }
-
-  const handleEmailSignIn = async () => {
-    if (!emailInput || !passwordInput) return
-    setIsSigningIn(true)
-    try {
-      const result = await signInWithEmail(emailInput, passwordInput)
-      if (result?.user) {
-        setShowEmailLogin(false)
-        setEmailInput("")
-        setPasswordInput("")
-      }
-    } finally {
-      setIsSigningIn(false)
     }
   }
 
@@ -237,17 +141,11 @@ export default function HomePage() {
     const task = tasks.find((t) => t.id === taskId)
     if (!task) return
 
-    const newCompleted = !task.completed
+    const todayKey = toDateKey(today)
+    const todayRecord = historicalData.find((record) => record.date === todayKey)
+    const newCompleted = !todayRecord?.items?.[taskId]?.done
 
-    await dispatch(toggleTaskThunk(taskId, newCompleted, user?.uid))
-
-    if (user?.uid) {
-      const currentTasks = tasks.map(t => t.id === taskId ? { ...t, completed: newCompleted } : t)
-      const totalTasks = currentTasks.length
-      const completedTasks = currentTasks.filter((t) => t.completed).length
-      const today = new Date().toISOString().split("T")[0]
-      saveDailyProgress(user.uid, today, totalTasks, completedTasks).catch(() => {})
-    }
+    await dispatch(toggleTaskThunk(taskId, newCompleted, user?.uid, todayKey))
   }
 
   const handleDeleteTask = async (taskId: string) => {
@@ -255,19 +153,20 @@ export default function HomePage() {
   }
 
   const handleAddTask = async (taskData: Partial<Task>) => {
-    const input: Omit<CreateTaskInput, "userId"> & { uid?: string | null } = {
+    if (!user?.uid) {
+      dispatch(setError("Sign-in required"))
+      return
+    }
+    const input: Omit<CreateTaskInput, "userId"> & { uid: string } = {
       title: taskData.title || "",
       description: taskData.description,
       recurring: taskData.recurring,
+      schedule: taskData.schedule,
       groupId: taskData.groupId,
       dueTime: taskData.dueTime,
       uid: user?.uid,
     }
     await dispatch(createTaskThunk(input))
-
-    if (isGuest && shouldPromptLogin() && !showLoginPrompt) {
-      dispatch(setShowLoginPrompt(true))
-    }
 
     setShowTaskDialog(false)
     setEditingTask(null)
@@ -283,20 +182,26 @@ export default function HomePage() {
   }
 
   const handleAddGroup = (groupData: Partial<Group>) => {
+    if (editingGroup) {
+      const updated: Group = { ...editingGroup, name: groupData.name || editingGroup.name, color: groupData.color || editingGroup.color }
+      dispatch(updateGroupState(updated))
+      if (user?.uid) {
+        void updateGroup(updated).catch((error) => dispatch(setError(`Could not update group: ${error.message}`)))
+      }
+      setShowGroupDialog(false)
+      setEditingGroup(null)
+      return
+    }
     const newGroup: Group = {
       id: uuidv4(),
       name: groupData.name || "",
       color: groupData.color || "bg-gray-500",
       active: true,
-      userId: isGuest ? getGuestId() : user?.uid || "",
+      userId: user?.uid || "",
     }
-
-    if (isGuest) {
-      const updatedGroups = [...getGuestGroups(), newGroup]
-      setGuestGroups(updatedGroups)
-      dispatch(setGroups(updatedGroups))
-    } else {
+    if (user?.uid) {
       dispatch(addGroup(newGroup))
+      void createGroup(newGroup).catch((error) => dispatch(setError(`Could not save group: ${error.message}`)))
     }
 
     setShowGroupDialog(false)
@@ -304,14 +209,12 @@ export default function HomePage() {
   }
 
   const handleToggleGroup = (groupId: string) => {
-    if (isGuest) {
-      const updatedGroups = getGuestGroups().map((g) =>
-        g.id === groupId ? { ...g, active: !g.active } : g
-      )
-      setGuestGroups(updatedGroups)
-      dispatch(setGroups(updatedGroups))
-    } else {
-      dispatch({ type: "tasks/toggleGroupActive", payload: groupId })
+    const group = groups.find((item) => item.id === groupId)
+    if (!group) return
+    const updated = { ...group, active: !group.active }
+    dispatch({ type: "tasks/updateGroup", payload: updated })
+    if (user?.uid) {
+      void updateGroup(updated).catch((error) => dispatch(setError(`Could not update group: ${error.message}`)))
     }
   }
 
@@ -333,19 +236,23 @@ export default function HomePage() {
   }
 
   const handleClearData = () => {
-    if (isGuest) {
-      localStorage.clear()
-    }
-    dispatch(setTasks([]))
-    dispatch(setGroups(defaultGroups))
+    if (!window.confirm("Clear all tasks, groups and daily progress? This cannot be undone.")) return
+    if (!user?.uid) return
+    void deleteAllUserData(user.uid)
+      .then(() => {
+        dispatch(clearTasks())
+      })
+      .catch((error) => dispatch(setError(`Could not clear data: ${error.message}`)))
   }
 
-  const filteredTasks = tasks.filter((t) => {
+  const todayKey = toDateKey(today)
+  const todayRecord = historicalData.find((record) => record.date === todayKey)
+  const filteredTasks = tasksForDate(tasks, today).filter((t) => {
     const group = groups.find((g) => g.id === t.groupId)
     return group?.active !== false
   })
 
-  const completedToday = filteredTasks.filter((task) => task.completed).length
+  const completedToday = filteredTasks.filter((task) => todayRecord?.items?.[task.id]?.done).length
   const todayProgress = filteredTasks.length > 0 ? (completedToday / filteredTasks.length) * 100 : 0
 
   const getProgressColorText = (percentage: number) => {
@@ -361,9 +268,6 @@ export default function HomePage() {
           <img src="/tr4cka-logo.png" alt="tr4cka" className="w-8 h-8 rounded-lg" />
           <div>
             <h1 className="text-lg font-bold">tr4cka</h1>
-            {isGuest && (
-              <span className="text-xs text-muted-foreground">Guest Mode</span>
-            )}
           </div>
         </div>
       </div>
@@ -515,6 +419,7 @@ export default function HomePage() {
               ) : (
                 filteredTasks.map((task, index) => {
                   const group = groups.find((g) => g.id === task.groupId)
+                  const isDone = todayRecord?.items?.[task.id]?.done === true
                   return (
                     <motion.div
                       key={task.id}
@@ -524,7 +429,7 @@ export default function HomePage() {
                       transition={{ delay: index * 0.05, duration: 0.3 }}
                     >
                       <Card 
-                        className={`transition-all duration-200 hover:shadow-md ${task.completed ? "opacity-60 bg-muted/30" : "hover:scale-[1.01]"}`}
+                        className={`transition-all duration-200 hover:shadow-md ${isDone ? "opacity-60 bg-muted/30" : "hover:scale-[1.01]"}`}
                       >
                         <CardContent 
                           className="p-4 cursor-pointer" 
@@ -540,7 +445,7 @@ export default function HomePage() {
                                 whileHover={{ scale: 1.1 }}
                                 whileTap={{ scale: 0.9 }}
                               >
-                                {task.completed ? (
+                                {isDone ? (
                                   <CheckCircle2 className="h-7 w-7 text-green-500 drop-shadow-sm" />
                                 ) : (
                                   <Circle className="h-7 w-7 text-muted-foreground hover:text-primary transition-colors" />
@@ -550,7 +455,7 @@ export default function HomePage() {
 
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className={`font-semibold text-base ${task.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                                <h3 className={`font-semibold text-base ${isDone ? "line-through text-muted-foreground" : "text-foreground"}`}>
                                   {task.title}
                                 </h3>
                                 {group && (
@@ -571,10 +476,10 @@ export default function HomePage() {
                                     <span className="font-medium">{task.dueTime}</span>
                                   </div>
                                 )}
-                                {task.recurring !== "none" && (
+                                {task.schedule && (
                                   <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-full">
                                     <Repeat className="h-3.5 w-3.5" />
-                                    <span className="font-medium capitalize">{task.recurring}</span>
+                                    <span className="font-medium capitalize">{task.schedule === "once" ? "One-off" : task.schedule}</span>
                                   </div>
                                 )}
                               </div>
@@ -721,45 +626,7 @@ export default function HomePage() {
                 <CardTitle>Account</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {!isAuthenticated ? (
-                  <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">
-                      Sign in to sync tasks and progress across devices.
-                    </p>
-                    <Button className="w-full" onClick={handleGoogleSignIn} disabled={isSigningIn}>
-                      Continue with Google
-                    </Button>
-                    {!showEmailLogin ? (
-                      <Button variant="outline" className="w-full" onClick={() => setShowEmailLogin(true)}>
-                        Sign in with Email
-                      </Button>
-                    ) : (
-                      <div className="space-y-2">
-                        <Input
-                          type="email"
-                          placeholder="Email"
-                          value={emailInput}
-                          onChange={(e) => setEmailInput(e.target.value)}
-                        />
-                        <Input
-                          type="password"
-                          placeholder="Password"
-                          value={passwordInput}
-                          onChange={(e) => setPasswordInput(e.target.value)}
-                        />
-                        <div className="flex gap-2">
-                          <Button className="flex-1" onClick={handleEmailSignIn} disabled={isSigningIn}>
-                            Sign In
-                          </Button>
-                          <Button variant="outline" onClick={() => setShowEmailLogin(false)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
+                <div className="space-y-3">
                     <div className="flex items-center gap-3">
                       {user?.photoURL && (
                         <img src={user.photoURL} alt={user.displayName || "User"} className="w-12 h-12 rounded-full" />
@@ -778,7 +645,6 @@ export default function HomePage() {
                       </Button>
                     </div>
                   </div>
-                )}
               </CardContent>
             </Card>
 
@@ -825,6 +691,11 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      {dataError && (
+        <div role="alert" className="fixed top-3 left-1/2 z-[100] -translate-x-1/2 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-lg">
+          {dataError}
+        </div>
+      )}
       <div className="hidden lg:flex">
         <aside className="w-64 bg-card border-r min-h-screen fixed left-0 top-0">
           <NavContent />
@@ -842,9 +713,6 @@ export default function HomePage() {
             <div className="flex items-center gap-3">
               <img src="/tr4cka-logo.png" alt="tr4cka" className="w-8 h-8 rounded-lg" />
               <h1 className="text-lg font-bold">tr4cka</h1>
-              {isGuest && (
-                <Badge variant="secondary" className="text-xs">Guest</Badge>
-              )}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -925,7 +793,6 @@ export default function HomePage() {
         </DialogContent>
       </Dialog>
 
-      <LoginPromptModal />
     </div>
   )
 }
@@ -948,7 +815,7 @@ function TaskForm({ task, groups, onSubmit, onCancel }: TaskFormProps) {
     title: task?.title || "",
     description: task?.description || "",
     dueTime: task?.dueTime || "",
-    recurring: task?.recurring || "none" as const,
+    schedule: task?.schedule || (task?.recurring === "weekly" ? "weekly" : "daily") as "daily" | "weekly" | "once",
     groupId: task?.groupId || "",
   })
 
@@ -993,19 +860,18 @@ function TaskForm({ task, groups, onSubmit, onCancel }: TaskFormProps) {
       </div>
 
       <div>
-        <Label htmlFor="recurring">Recurring</Label>
+        <Label htmlFor="schedule">Schedule</Label>
         <Select
-          value={formData.recurring}
-          onValueChange={(value) => setFormData((prev) => ({ ...prev, recurring: value as "none" | "daily" | "weekly" | "custom" }))}
+          value={formData.schedule}
+          onValueChange={(value) => setFormData((prev) => ({ ...prev, schedule: value as "daily" | "weekly" | "once" }))}
         >
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">One-time</SelectItem>
             <SelectItem value="daily">Daily</SelectItem>
             <SelectItem value="weekly">Weekly</SelectItem>
-            <SelectItem value="custom">Custom</SelectItem>
+            <SelectItem value="once">One-off</SelectItem>
           </SelectContent>
         </Select>
       </div>
