@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { Check, RotateCcw, Trash2 } from "lucide-react"
+import { Check, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react"
 import { format, subDays } from "date-fns"
 import { motion } from "framer-motion"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
@@ -17,6 +17,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import type { Task } from "@/types"
 
 function Ring({ rate, done, total }: { rate: number | null; done: number; total: number }) {
@@ -80,7 +86,7 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
         <Label htmlFor="task-description">Description</Label>
         <Textarea id="task-description" value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="task-time">Due time</Label>
           <Input id="task-time" type="time" value={values.dueTime} onChange={(event) => setValues((current) => ({ ...current, dueTime: event.target.value }))} />
@@ -185,7 +191,7 @@ export default function TodayPage() {
           return (
             <div
               key={key}
-              className={`flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border text-xs ${selected ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "border-border"}`}
+              className={`flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border text-[10px] sm:text-xs ${selected ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "border-border"}`}
               style={{ backgroundColor: dayRate === null ? "hsl(var(--muted))" : scoreColour(dayRate), color: scoreTextColour(dayRate) }}
               aria-label={`${format(date, "d MMMM")}: ${dayRate === null ? "no data" : `${dayRate}%`}`}
             >
@@ -226,27 +232,54 @@ export default function TodayPage() {
             const isDone = record?.items?.[task.id]?.done === true
             const group = groups.find((item) => item.id === task.groupId)
             return (
-              <motion.div layout key={task.id} className="flex min-h-[68px] items-center gap-3 rounded-[16px] border border-border bg-card px-3 py-2">
+              <motion.div layout key={task.id} className="flex min-h-[68px] items-center gap-1 rounded-[16px] border border-border bg-card px-2 py-2 sm:px-3">
                 <button
                   type="button"
                   onClick={() => toggle(task)}
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${isDone ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-background text-transparent"}`}
-                  aria-label={isDone ? `Mark ${task.title} undone` : `Mark ${task.title} done`}
+                  className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-[12px] text-left"
+                  aria-label={`${task.title}, ${isDone ? "completed" : "not completed"}`}
                   aria-pressed={isDone}
                 >
-                  <Check className="h-5 w-5" />
-                </button>
-                <button type="button" onClick={() => { setEditing(task); setFormOpen(true) }} className="min-w-0 flex-1 text-left" aria-label={`Edit ${task.title}`}>
-                  <span className={`block truncate text-sm font-medium ${isDone ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
-                  <span className="mt-1 flex gap-2 text-xs text-muted-foreground">
-                    {group && <span>{group.name}</span>}
-                    {task.dueTime && <span>{task.dueTime}</span>}
-                    <span className="capitalize">{task.schedule === "once" ? "One-off" : task.schedule}</span>
+                  <motion.span
+                    initial={false}
+                    animate={isDone ? { scale: [1, 1.15, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.22 }}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${isDone ? "border-[#2F9E62] bg-[#2F9E62] text-white" : "border-muted-foreground/70 bg-background text-muted-foreground/35"}`}
+                    aria-hidden="true"
+                  >
+                    <Check className="h-4 w-4" strokeWidth={2.5} />
+                  </motion.span>
+                  <span className="min-w-0">
+                    <span className={`block truncate text-sm font-medium ${isDone ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
+                    <span className="mt-1 flex gap-2 text-xs text-muted-foreground">
+                      {group && <span className="truncate">{group.name}</span>}
+                      {task.dueTime && <span>{task.dueTime}</span>}
+                      <span className="capitalize">{task.schedule === "once" ? "One-off" : task.schedule}</span>
+                    </span>
                   </span>
                 </button>
-                <button type="button" onClick={() => void dispatch(deleteTaskAction(task.id, user?.uid))} className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Delete ${task.title}`}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`More actions for ${task.title}`}>
+                      <MoreHorizontal className="h-5 w-5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-36">
+                    <DropdownMenuItem onSelect={() => { setEditing(task); setFormOpen(true) }}>
+                      <Pencil className="h-4 w-4" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => {
+                        if (window.confirm(`Delete "${task.title}"?`)) {
+                          void dispatch(deleteTaskAction(task.id, user?.uid))
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </motion.div>
             )
           })}
@@ -254,7 +287,7 @@ export default function TodayPage() {
       )}
 
       {undo && (
-        <div role="status" className="fixed bottom-24 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-[16px] border border-border bg-card px-4 py-3 text-sm shadow-sm lg:bottom-6">
+        <div role="status" className="fixed bottom-[calc(92px+env(safe-area-inset-bottom))] left-1/2 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-[16px] border border-border bg-card px-4 py-3 text-sm shadow-sm lg:bottom-6">
           <span>{undo.done ? "Marked undone" : "Task completed"}</span>
           <button type="button" onClick={() => { void dispatch(toggleTaskAction(undo.taskId, undo.done, user?.uid, todayKey)); setUndo(null) }} className="flex items-center gap-1 font-semibold">
             <RotateCcw className="h-4 w-4" /> Undo
