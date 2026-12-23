@@ -21,26 +21,52 @@ function AuthObserver({ children }: { children: React.ReactNode }) {
       return
     }
 
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
-        store.dispatch(
-          setUser({
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            displayName: firebaseUser.displayName,
-            photoURL: firebaseUser.photoURL,
-          }),
-        )
-        setInitialized(true)
-      } else {
-        store.dispatch(clearUser())
-        store.dispatch(clearTasks())
-        setInitialized(true)
-      }
-    })
+    let unsubscribe: (() => void) | undefined
+    const fallbackTimer = window.setTimeout(() => {
+      store.dispatch(clearUser())
+      store.dispatch(clearTasks())
+      setInitialized(true)
+    }, 8000)
 
-    return () => unsubscribe()
-  }, [initialized])
+    try {
+      unsubscribe = onAuthStateChanged(
+        auth,
+        (firebaseUser) => {
+          window.clearTimeout(fallbackTimer)
+          if (firebaseUser) {
+            store.dispatch(
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+              }),
+            )
+          } else {
+            store.dispatch(clearUser())
+            store.dispatch(clearTasks())
+          }
+          setInitialized(true)
+        },
+        () => {
+          window.clearTimeout(fallbackTimer)
+          store.dispatch(clearUser())
+          store.dispatch(clearTasks())
+          setInitialized(true)
+        },
+      )
+    } catch {
+      window.clearTimeout(fallbackTimer)
+      store.dispatch(clearUser())
+      store.dispatch(clearTasks())
+      setInitialized(true)
+    }
+
+    return () => {
+      window.clearTimeout(fallbackTimer)
+      unsubscribe?.()
+    }
+  }, [])
 
   return <>{children}</>
 }
