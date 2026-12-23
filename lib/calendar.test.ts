@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { escapeCalendarText, foldCalendarLine, formatAllDayDate, formatFloatingDate, formatUtcDate, nextOccurrence, recurrenceRule, taskToCalendarEvent, tasksToIcs } from "./calendar"
+import { escapeCalendarText, foldCalendarLine, formatAllDayDate, formatFloatingDate, formatUtcDate, googleCalendarUrl, nextOccurrence, outlookCalendarUrl, outlookWorkCalendarUrl, recurrenceRule, taskToCalendarEvent, tasksToIcs } from "./calendar"
 import type { Task } from "@/types"
 
 const task = (overrides: Partial<Task> = {}): Task => ({
@@ -70,5 +70,20 @@ describe("calendar event logic", () => {
   it("folds long lines at 75 octets", () => {
     const line = `SUMMARY:${"long ".repeat(20)}`
     expect(foldCalendarLine(line).split("\r\n").every((part) => new TextEncoder().encode(part).length <= 75)).toBe(true)
+  })
+
+  it("builds provider links with encoded values and recurrence", () => {
+    const event = taskToCalendarEvent(task({ title: "Train & rest" }), "10", new Date(2026, 2, 28, 6))
+    const google = new URL(googleCalendarUrl(event))
+    expect(google.searchParams.get("text")).toBe("Train & rest")
+    expect(google.searchParams.get("ctz")).toBe(event.timeZone)
+    expect(google.searchParams.get("recur")).toBe("RRULE:FREQ=DAILY")
+
+    const outlook = new URL(outlookCalendarUrl(event))
+    expect(outlook.searchParams.get("rru")).toBe("addevent")
+    expect(outlook.searchParams.get("subject")).toBe("Train & rest")
+
+    const work = new URL(outlookWorkCalendarUrl(event))
+    expect(work.origin).toBe("https://outlook.office.com")
   })
 })

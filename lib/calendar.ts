@@ -191,3 +191,51 @@ export function downloadIcs(filename: string, events: CalendarEvent[]): void {
   anchor.remove()
   URL.revokeObjectURL(url)
 }
+
+export type CalendarProvider = "google" | "apple" | "outlook" | "outlook-work" | "other"
+
+export function googleCalendarUrl(event: CalendarEvent): string {
+  const start = event.allDay ? formatAllDayDate(event.start) : formatFloatingDate(event.start)
+  const end = event.allDay ? formatAllDayDate(event.end) : formatFloatingDate(event.end)
+  const dates = event.allDay ? `${start}/${end}` : `${start}/${end}`
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: event.title,
+    details: `${event.description}\n\nAdded from tr4cka.`,
+    dates,
+    ctz: event.timeZone,
+  })
+  if (event.recurrence) params.set("recur", event.recurrence)
+  return `https://calendar.google.com/calendar/render?${params.toString()}`
+}
+
+function outlookComposeUrl(base: string, event: CalendarEvent): string {
+  const start = event.allDay
+    ? `${formatAllDayDate(event.start)}`
+    : event.start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")
+  const end = event.allDay
+    ? `${formatAllDayDate(event.end)}`
+    : event.end.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")
+  const params = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: event.title,
+    body: `${event.description}\n\nAdded from tr4cka.`,
+    startdt: start,
+    enddt: end,
+    allday: event.allDay ? "true" : "false",
+  })
+  return `${base}?${params.toString()}`
+}
+
+export function outlookCalendarUrl(event: CalendarEvent): string {
+  return outlookComposeUrl("https://outlook.live.com/calendar/0/deeplink/compose", event)
+}
+
+export function outlookWorkCalendarUrl(event: CalendarEvent): string {
+  return outlookComposeUrl("https://outlook.office.com/calendar/0/deeplink/compose", event)
+}
+
+export function appleCalendarUrl(event: CalendarEvent): string {
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(tasksToIcs([event]))}`
+}
