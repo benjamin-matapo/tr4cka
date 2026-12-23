@@ -219,8 +219,10 @@ export default function TodayPage() {
           return (
             <div
               key={key}
-              className={`flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border text-[10px] sm:text-xs ${selected ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "border-border"}`}
-              style={{ backgroundColor: dayRate === null ? "hsl(var(--muted))" : scoreColour(dayRate), color: scoreTextColour(dayRate) }}
+              className={`flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border text-[10px] sm:text-xs ${dayRate === null ? "text-foreground" : ""} ${selected ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "border-border"}`}
+              style={dayRate === null
+                ? { backgroundColor: "hsl(var(--muted))" }
+                : { backgroundColor: scoreColour(dayRate), color: scoreTextColour(dayRate) }}
               aria-label={`${format(date, "d MMMM")}: ${dayRate === null ? "no data" : `${dayRate}%`}`}
             >
               <span className="font-medium">{format(date, "EEE").slice(0, 2)}</span>

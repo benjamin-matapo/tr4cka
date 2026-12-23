@@ -72,6 +72,14 @@ function AuthObserver({ children }: { children: React.ReactNode }) {
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.error("Could not register the tr4cka service worker:", error)
+      })
+    }
+  }, [])
+
   return (
     <Provider store={store}>
       <AuthObserver>{children}</AuthObserver>
