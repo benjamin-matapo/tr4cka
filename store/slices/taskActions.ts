@@ -17,7 +17,7 @@ export const createTaskAction =
   async (dispatch: AppDispatch) => {
     const { uid, ...rest } = params
     try {
-      await createTaskFirestore({ ...rest, userId: uid })
+      return await createTaskFirestore({ ...rest, userId: uid })
     } catch (error) {
       dispatch(setError(`Could not create task: ${error instanceof Error ? error.message : String(error)}`))
     }

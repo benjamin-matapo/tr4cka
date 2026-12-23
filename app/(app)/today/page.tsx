@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { Check, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react"
+import { CalendarPlus, Check, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react"
 import { format, subDays } from "date-fns"
 import { motion } from "framer-motion"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
@@ -24,6 +24,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { Task } from "@/types"
+import {
+  downloadIcs,
+  googleCalendarUrl,
+  outlookCalendarUrl,
+  outlookWorkCalendarUrl,
+  taskToCalendarEvent,
+  type CalendarProvider,
+  type CalendarReminder,
+} from "@/lib/calendar"
 
 function Ring({ rate, done, total }: { rate: number | null; done: number; total: number }) {
   const colour = scoreColour(rate)
@@ -142,6 +151,13 @@ export default function TodayPage() {
   const [editing, setEditing] = useState<Task | null>(null)
   const [groupFilter, setGroupFilter] = useState("")
   const [undo, setUndo] = useState<{ taskId: string; done: boolean } | null>(null)
+  const [exportTask, setExportTask] = useState<Task | null>(null)
+  const [exportProvider, setExportProvider] = useState<CalendarProvider>(() =>
+    typeof window === "undefined"
+      ? "google"
+      : (localStorage.getItem("tr4cka-calendar-provider") as CalendarProvider) || "google",
+  )
+  const [exportReminder, setExportReminder] = useState<CalendarReminder>("start")
 
   useEffect(() => setFormOpen(searchParams.get("add") === "1"), [searchParams])
   useEffect(() => {
@@ -164,12 +180,24 @@ export default function TodayPage() {
     void dispatch(toggleTaskAction(task.id, !isDone, user?.uid, todayKey))
   }
 
-  const submitTask = (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once"; groupId: string }) => {
+  const submitTask = async (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once"; groupId: string }) => {
     if (!user?.uid) return
     if (editing) {
       void dispatch(updateTaskAction(editing.id, { ...values, schedule: values.schedule, startDate: editing.startDate }, user.uid))
     } else {
-      void dispatch(createTaskAction({ ...values, uid: user.uid, startDate: today.getTime(), schedule: values.schedule }))
+      const id = await dispatch(createTaskAction({ ...values, uid: user.uid, startDate: today.getTime(), schedule: values.schedule }))
+      setExportTask({
+        id: typeof id === "string" ? id : `tr4cka-${Date.now()}`,
+        title: values.title,
+        description: values.description,
+        dueTime: values.dueTime || undefined,
+        schedule: values.schedule,
+        startDate: today.getTime(),
+        createdAt: today.getTime(),
+        completed: false,
+        groupId: values.groupId || undefined,
+        userId: user.uid,
+      })
     }
     setFormOpen(false)
     setEditing(null)
@@ -268,6 +296,9 @@ export default function TodayPage() {
                     <DropdownMenuItem onSelect={() => { setEditing(task); setFormOpen(true) }}>
                       <Pencil className="h-4 w-4" /> Edit
                     </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setExportTask(task)}>
+                      <CalendarPlus className="h-4 w-4" /> Add to calendar
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() => {
@@ -294,6 +325,85 @@ export default function TodayPage() {
           </button>
         </div>
       )}
+
+      <Dialog open={exportTask !== null} onOpenChange={(open) => { if (!open) setExportTask(null) }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add to calendar</DialogTitle></DialogHeader>
+          {exportTask && (
+            <div className="space-y-4">
+              {exportTask.calendarAddedAt && (
+                <div className="rounded-[12px] border border-border bg-muted p-3 text-sm">
+                  This task was already added on {format(new Date(exportTask.calendarAddedAt), "d MMMM yyyy")}. Adding it again may create a duplicate.
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label>Calendar</Label>
+                <Select value={exportProvider} onValueChange={(value) => setExportProvider(value as CalendarProvider)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="google">Google Calendar</SelectItem>
+                    <SelectItem value="apple">Apple Calendar</SelectItem>
+                    <SelectItem value="outlook">Outlook.com</SelectItem>
+                    <SelectItem value="outlook-work">Outlook for work or school</SelectItem>
+                    <SelectItem value="other">Other (.ics)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Reminder</Label>
+                <Select value={exportReminder} onValueChange={(value) => setExportReminder(value as CalendarReminder)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="start">At start time</SelectItem>
+                    <SelectItem value="10">10 minutes before</SelectItem>
+                    <SelectItem value="30">30 minutes before</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {exportProvider === "google" && (
+                <p className="text-xs text-muted-foreground">Google Calendar may use your own default notification instead of this choice.</p>
+              )}
+              {(exportProvider === "outlook" || exportProvider === "outlook-work") && exportTask.schedule !== "once" && (
+                <p className="text-sm text-muted-foreground">Outlook links cannot set repeats. This task will be downloaded as a repeating .ics file instead.</p>
+              )}
+              <p className="text-xs text-muted-foreground">Later edits or deletions in tr4cka do not change the calendar. Ticking a calendar event does not tick the task.</p>
+              <div className="flex gap-3">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setExportTask(null)}>Cancel</Button>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  onClick={() => {
+                    if (!exportTask) return
+                    if (exportTask.calendarAddedAt && !window.confirm("This task has already been added to your calendar. Add it again?")) return
+                    localStorage.setItem("tr4cka-calendar-provider", exportProvider)
+                    const event = taskToCalendarEvent(exportTask, exportReminder)
+                    if (exportProvider === "google") {
+                      window.open(googleCalendarUrl(event), "_blank", "noopener,noreferrer")
+                    } else if (exportProvider === "outlook" && event.recurrence) {
+                      downloadIcs(`${exportTask.title}.ics`, [event])
+                    } else if (exportProvider === "outlook-work" && event.recurrence) {
+                      downloadIcs(`${exportTask.title}.ics`, [event])
+                    } else if (exportProvider === "outlook") {
+                      window.open(outlookCalendarUrl(event), "_blank", "noopener,noreferrer")
+                    } else if (exportProvider === "outlook-work") {
+                      window.open(outlookWorkCalendarUrl(event), "_blank", "noopener,noreferrer")
+                    } else {
+                      downloadIcs(`${exportTask.title}.ics`, [event])
+                    }
+                    if (user?.uid) {
+                      void dispatch(updateTaskAction(exportTask.id, { calendarAddedAt: Date.now() }, user.uid))
+                    }
+                    setExportTask(null)
+                  }}
+                >
+                  Add
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <TaskForm task={editing} open={formOpen} onOpenChange={(open) => { setFormOpen(open); if (!open) setEditing(null) }} onSubmit={submitTask} />
     </div>

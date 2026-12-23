@@ -53,6 +53,7 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now(),
           completedAt: data.completedAt instanceof Timestamp ? data.completedAt.toMillis() : undefined,
           lastCompletedDate: data.lastCompletedDate || null,
+          calendarAddedAt: data.calendarAddedAt instanceof Timestamp ? data.calendarAddedAt.toMillis() : data.calendarAddedAt || undefined,
         }
       })
       store.dispatch(setTasks(tasks))
@@ -83,6 +84,7 @@ export const createTask = async (input: CreateTaskInput): Promise<string> => {
     createdAt: serverTimestamp(),
     completedAt: null,
     lastCompletedDate: null,
+    calendarAddedAt: input.calendarAddedAt || null,
   })
   return docRef.id
 }
@@ -101,6 +103,7 @@ export const updateTask = async (input: UpdateTaskInput): Promise<void> => {
   if (input.startDate !== undefined) updates.startDate = Timestamp.fromMillis(input.startDate)
   if (input.completedOn !== undefined) updates.completedOn = input.completedOn
   if (input.groupId !== undefined) updates.groupId = input.groupId
+  if (input.calendarAddedAt !== undefined) updates.calendarAddedAt = Timestamp.fromMillis(input.calendarAddedAt)
   await updateDoc(doc(db, "tasks", input.id), updates)
 }
 
