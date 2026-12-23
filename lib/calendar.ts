@@ -210,12 +210,11 @@ export function googleCalendarUrl(event: CalendarEvent): string {
 }
 
 function outlookComposeUrl(base: string, event: CalendarEvent): string {
-  const start = event.allDay
-    ? `${formatAllDayDate(event.start)}`
-    : event.start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")
-  const end = event.allDay
-    ? `${formatAllDayDate(event.end)}`
-    : event.end.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")
+  const toUtcIso = (date: Date) => event.allDay
+    ? new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString()
+    : date.toISOString()
+  const start = toUtcIso(event.start)
+  const end = toUtcIso(event.end)
   const params = new URLSearchParams({
     path: "/calendar/action/compose",
     rru: "addevent",

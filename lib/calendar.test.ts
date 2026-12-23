@@ -85,5 +85,13 @@ describe("calendar event logic", () => {
 
     const work = new URL(outlookWorkCalendarUrl(event))
     expect(work.origin).toBe("https://outlook.office.com")
+
+    const timedStart = outlook.searchParams.get("startdt")
+    expect(timedStart).toMatch(/T.*Z$/)
+    expect(outlook.searchParams.get("allday")).toBe("false")
+
+    const allDay = taskToCalendarEvent(task({ dueTime: undefined }), "start", new Date(2026, 2, 28, 6))
+    const allDayOutlook = new URL(outlookCalendarUrl(allDay))
+    expect(allDayOutlook.searchParams.get("allday")).toBe("true")
   })
 })
