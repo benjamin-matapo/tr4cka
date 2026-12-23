@@ -12,7 +12,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: ["auth/setUser", "auth/setGuestSession", "auth/enableGuestMode"],
+        ignoredActions: ["auth/setUser"],
       },
     }),
 })

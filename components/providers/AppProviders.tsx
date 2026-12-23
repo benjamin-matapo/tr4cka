@@ -7,8 +7,8 @@ import { Provider } from "react-redux"
 import { store } from "@/store"
 import { onAuthStateChanged } from "firebase/auth"
 import { auth } from "@/lib/firebase/config"
-import { setUser, clearUser, enableGuestMode } from "@/store/slices/authSlice"
-import { getGuestId, getTasksCreatedCount } from "@/lib/services/guestService"
+import { setUser, clearUser } from "@/store/slices/authSlice"
+import { clearTasks } from "@/store/slices/taskSlice"
 
 function AuthObserver({ children }: { children: React.ReactNode }) {
   const [initialized, setInitialized] = useState(false)
@@ -25,19 +25,9 @@ function AuthObserver({ children }: { children: React.ReactNode }) {
           }),
         )
         setInitialized(true)
-      } else if (!initialized) {
-        const guestId = getGuestId()
-        const tasksCreated = getTasksCreatedCount()
-        
-        if (tasksCreated > 0) {
-          store.dispatch(enableGuestMode({
-            guestId,
-            createdAt: Date.now(),
-            tasksCreated,
-          }))
-        } else {
-          store.dispatch(clearUser())
-        }
+      } else {
+        store.dispatch(clearUser())
+        store.dispatch(clearTasks())
         setInitialized(true)
       }
     })

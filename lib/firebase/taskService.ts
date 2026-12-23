@@ -2,7 +2,6 @@ import {
   collection,
   query,
   where,
-  orderBy,
   onSnapshot,
   addDoc,
   updateDoc,
@@ -13,20 +12,25 @@ import {
   writeBatch,
   getDocs,
   Unsubscribe,
+  getDoc,
+  setDoc,
 } from "firebase/firestore"
 import { db } from "./config"
 import { store } from "@/store"
-import { setTasks, setSyncing, setError } from "@/store/slices/taskSlice"
+import { setTasks, setTasksLoaded, setSyncing, setError } from "@/store/slices/taskSlice"
 import type { Task, CreateTaskInput, UpdateTaskInput } from "@/types"
+import { reconcileDayRecords } from "./progressService"
 
 export const subscribeToUserTasks = (uid: string): Unsubscribe => {
   store.dispatch(setSyncing(true))
 
-  const userTasksQuery = query(collection(db, "tasks"), where("userId", "==", uid), orderBy("createdAt", "desc"))
+  const userTasksQuery = query(collection(db, "tasks"), where("userId", "==", uid))
 
   return onSnapshot(
     userTasksQuery,
+    { includeMetadataChanges: true },
     (snapshot) => {
+      if (snapshot.metadata.fromCache) return
       const tasks: Task[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data()
         return {
@@ -53,6 +57,10 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
         }
       })
       store.dispatch(setTasks(tasks))
+      store.dispatch(setTasksLoaded())
+      void reconcileDayRecords(uid).catch((error) => {
+        store.dispatch(setError(`Could not save daily progress: ${error instanceof Error ? error.message : String(error)}`))
+      })
     },
     (error) => {
       store.dispatch(setError(error.message))
@@ -67,6 +75,9 @@ export const createTask = async (input: CreateTaskInput): Promise<string> => {
     completed: false,
     dueTime: input.dueTime || null,
     recurring: input.recurring || "none",
+    schedule: input.schedule || "daily",
+    startDate: input.startDate ? Timestamp.fromMillis(input.startDate) : serverTimestamp(),
+    completedOn: null,
     customInterval: input.customInterval || null,
     groupId: input.groupId || null,
     userId: input.userId,
@@ -88,15 +99,46 @@ export const updateTask = async (input: UpdateTaskInput): Promise<void> => {
   if (input.description !== undefined) updates.description = input.description
   if (input.dueTime !== undefined) updates.dueTime = input.dueTime
   if (input.recurring !== undefined) updates.recurring = input.recurring
+  if (input.schedule !== undefined) updates.schedule = input.schedule
+  if (input.startDate !== undefined) updates.startDate = Timestamp.fromMillis(input.startDate)
+  if (input.completedOn !== undefined) updates.completedOn = input.completedOn
   if (input.groupId !== undefined) updates.groupId = input.groupId
   await updateDoc(doc(db, "tasks", input.id), updates)
 }
 
-export const toggleTask = async (taskId: string, completed: boolean): Promise<void> => {
-  await updateDoc(doc(db, "tasks", taskId), {
-    completed,
-    completedAt: completed ? serverTimestamp() : null,
-    lastCompletedDate: completed ? new Date().toISOString() : null,
+export const toggleTask = async (
+  taskId: string,
+  completed: boolean,
+  date: string,
+  schedule: "daily" | "weekly" | "once",
+): Promise<void> => {
+  if (schedule === "once") {
+    await updateDoc(doc(db, "tasks", taskId), {
+      completedOn: completed ? date : null,
+    })
+  }
+
+  // Update today's day record directly for all schedules.
+  const userId = store.getState().auth.user?.uid
+  if (!userId) return
+  const recordRef = doc(db, "dailyProgress", `${userId}_${date}`)
+  const recordSnap = await getDoc(recordRef)
+  if (!recordSnap.exists()) return
+  const data = recordSnap.data()
+  const items = data.items || {}
+  const taskSnap = await getDoc(doc(db, "tasks", taskId))
+  const taskData = taskSnap.exists() ? taskSnap.data() : null
+  const title = taskData?.title || items[taskId]?.title || "Task"
+  items[taskId] = { title, done: completed }
+  const totalTasks = data.totalTasks || Object.keys(items).length
+  const completedTasks = Object.values(items).filter((item: any) => item.done).length
+  await setDoc(recordRef, {
+    ...data,
+    items,
+    totalTasks,
+    completedTasks,
+    completionRate: totalTasks === 0 ? null : Math.round((completedTasks / totalTasks) * 100),
+    v: 2,
   })
 }
 

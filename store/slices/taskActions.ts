@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from "uuid"
+import { toDateKey } from "@/lib/dates"
 import type { AppDispatch, RootState } from "@/store"
 import type { Task, CreateTaskInput } from "@/types"
-import { addTask, removeTask, setError, setSyncing, setTasks, updateTask } from "./taskSlice"
+import { addTask, removeTask, setError, setSyncing, setTasks, updateTask, clearLoadedState } from "./taskSlice"
 import {
   createTask as createTaskFirestore,
   deleteTask as deleteTaskFirestore,
@@ -9,6 +10,8 @@ import {
   toggleTask as toggleTaskFirestore,
   updateTask as updateTaskFirestore,
 } from "@/lib/firebase/taskService"
+import { subscribeToUserGroups } from "@/lib/firebase/groupService"
+import { subscribeToUserProgress } from "@/lib/firebase/progressService"
 
 const GUEST_STORAGE_KEY = "tr4cka_guest_tasks"
 
@@ -64,10 +67,16 @@ export const createTaskAction =
   }
 
 export const toggleTaskAction =
-  (taskId: string, completed: boolean, uid?: string | null) =>
+  (taskId: string, completed: boolean, uid?: string | null, date?: string) =>
   async (dispatch: AppDispatch, getState: () => RootState) => {
     if (uid) {
-      await toggleTaskFirestore(taskId, completed)
+      const task = getState().tasks.tasks.find((item) => item.id === taskId)
+      await toggleTaskFirestore(
+        taskId,
+        completed,
+        date || toDateKey(new Date()),
+        task?.schedule || "daily",
+      )
       return
     }
 
@@ -117,3 +126,18 @@ export const subscribeToTasksAction =
       return () => {}
     }
   }
+
+export const subscribeToUserDataAction =
+    (uid: string) =>
+    (dispatch: AppDispatch): (() => void) => {
+      dispatch(clearLoadedState())
+      dispatch(setSyncing(true))
+      const unsubscribeTasks = subscribeToUserTasks(uid)
+      const unsubscribeGroups = subscribeToUserGroups(uid)
+      const unsubscribeProgress = subscribeToUserProgress(uid)
+      return () => {
+        unsubscribeTasks()
+        unsubscribeGroups()
+        unsubscribeProgress()
+      }
+    }
