@@ -6,7 +6,7 @@ import { useEffect, useState } from "react"
 import { Provider } from "react-redux"
 import { store } from "@/store"
 import { onAuthStateChanged } from "firebase/auth"
-import { auth } from "@/lib/firebase/config"
+import { auth, isFirebaseConfigured } from "@/lib/firebase/config"
 import { setUser, clearUser } from "@/store/slices/authSlice"
 import { clearTasks } from "@/store/slices/taskSlice"
 
@@ -14,6 +14,13 @@ function AuthObserver({ children }: { children: React.ReactNode }) {
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      store.dispatch(clearUser())
+      store.dispatch(clearTasks())
+      setInitialized(true)
+      return
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         store.dispatch(

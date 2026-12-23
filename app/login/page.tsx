@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAppSelector } from "@/store/hooks"
 import { scoreColour } from "@/lib/design"
+import { isFirebaseConfigured, configurationError } from "@/lib/firebase/config"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -110,7 +111,7 @@ export default function LoginPage() {
             <p className="text-sm text-muted-foreground">Build a clearer picture of your daily progress.</p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {error && <div role="alert" className="rounded-[12px] border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+            {(!isFirebaseConfigured || error) && <div role="alert" className="rounded-[12px] border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{!isFirebaseConfigured ? configurationError : error}</div>}
             {success && <div role="status" className="rounded-[12px] border border-border bg-muted p-3 text-sm">{success}</div>}
             <Button className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || isLoading}>Continue with Google</Button>
             <div className="space-y-3 pt-2">
