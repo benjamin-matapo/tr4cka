@@ -16,7 +16,6 @@ export interface Task {
   completedAt?: number
   lastCompletedDate?: string | null
   userId: string
-  isGuest?: boolean
 }
 
 export interface Group {
@@ -53,16 +52,6 @@ export interface User {
   photoURL: string | null
 }
 
-export interface GuestSession {
-  guestId: string
-  createdAt: number
-  tasksCreated: number
-}
-
-export interface MergeResult {
-  merged: number
-  failed: number
-}
 
 export type TimeFilter = "7d" | "14d" | "30d" | "365d"
 
@@ -78,7 +67,6 @@ export type TaskStatus = "pending" | "completed"
 export interface CreateTaskInput {
   title: string
   userId: string
-  isGuest?: boolean
   description?: string
   dueTime?: string
   schedule?: "daily" | "weekly" | "once"

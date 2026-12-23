@@ -32,6 +32,16 @@ export const subscribeToUserGroups = (uid: string): Unsubscribe => {
       })
       store.dispatch(setGroups(groups))
       store.dispatch(setGroupsLoaded())
+      if (groups.length === 0) {
+        const seeds: Group[] = [
+          { id: "1", name: "Health", color: "bg-green-500", active: true, userId: uid },
+          { id: "2", name: "Work", color: "bg-blue-500", active: true, userId: uid },
+          { id: "3", name: "Personal", color: "bg-purple-500", active: true, userId: uid },
+        ]
+        void Promise.all(seeds.map((group) => createGroup(group))).catch((error) =>
+          store.dispatch(setError(`Could not seed groups: ${error.message}`)),
+        )
+      }
       // The first server snapshot controls loading, even for an empty collection.
     },
     (error) => store.dispatch(setError(`Could not load groups: ${error.message}`)),

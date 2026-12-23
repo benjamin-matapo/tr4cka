@@ -53,7 +53,6 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now(),
           completedAt: data.completedAt instanceof Timestamp ? data.completedAt.toMillis() : undefined,
           lastCompletedDate: data.lastCompletedDate || null,
-          isGuest: false,
         }
       })
       store.dispatch(setTasks(tasks))
@@ -84,7 +83,6 @@ export const createTask = async (input: CreateTaskInput): Promise<string> => {
     createdAt: serverTimestamp(),
     completedAt: null,
     lastCompletedDate: null,
-    isGuest: false,
   })
   return docRef.id
 }
@@ -152,4 +150,15 @@ export const deleteAllUserTasks = async (userId: string): Promise<void> => {
   const batch = writeBatch(db)
   snapshot.docs.forEach((docSnap) => batch.delete(docSnap.ref))
   await batch.commit()
+}
+
+export const deleteAllUserData = async (userId: string): Promise<void> => {
+  for (const collectionName of ["tasks", "groups", "dailyProgress"]) {
+    const snapshot = await getDocs(query(collection(db, collectionName), where("userId", "==", userId)))
+    for (let start = 0; start < snapshot.docs.length; start += 500) {
+      const batch = writeBatch(db)
+      snapshot.docs.slice(start, start + 500).forEach((docSnap) => batch.delete(docSnap.ref))
+      await batch.commit()
+    }
+  }
 }

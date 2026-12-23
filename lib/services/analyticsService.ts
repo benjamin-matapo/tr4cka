@@ -10,6 +10,8 @@ import {
 } from "firebase/firestore"
 import { db } from "@/lib/firebase/config"
 import type { DailyProgress, TimeFilter, AnalyticsDataPoint } from "@/types"
+import { addLocalDays, toDateKey } from "@/lib/dates"
+import { currentStreak } from "@/lib/progress"
 
 const COMPLETION_RATES = {
   POOR: 25,
@@ -110,6 +112,7 @@ export async function fetchAllUserProgress(userId: string): Promise<DailyProgres
 export function getDateRangeForFilter(filter: TimeFilter): { startDate: string; endDate: string } {
   const endDate = new Date()
   const startDate = new Date()
+  startDate.setHours(0, 0, 0, 0)
   
   switch (filter) {
     case "7d":
@@ -127,8 +130,8 @@ export function getDateRangeForFilter(filter: TimeFilter): { startDate: string; 
   }
 
   return {
-    startDate: startDate.toISOString().split("T")[0],
-    endDate: endDate.toISOString().split("T")[0],
+    startDate: toDateKey(startDate),
+    endDate: toDateKey(endDate),
   }
 }
 
@@ -138,7 +141,13 @@ export function calculateAnalyticsData(
 ): AnalyticsDataPoint[] {
   const { startDate, endDate } = getDateRangeForFilter(filter)
   
-  const filtered = progress.filter((p) => p.date >= startDate && p.date <= endDate)
+  const today = toDateKey(new Date())
+  const filtered = progress.filter((p) =>
+    p.date >= startDate &&
+    p.date <= endDate &&
+    p.date < today &&
+    p.totalTasks > 0
+  )
   
   return filtered.map((p) => ({
     date: p.date,
@@ -155,16 +164,13 @@ export function calculateAverageCompletionRate(data: AnalyticsDataPoint[]): numb
 }
 
 export function calculateStreak(data: AnalyticsDataPoint[]): number {
-  let streak = 0
-  const sorted = [...data].sort((a, b) => b.date.localeCompare(a.date))
-  
-  for (const d of sorted) {
-    if (d.completionRate >= 75) {
-      streak++
-    } else {
-      break
-    }
-  }
-  
-  return streak
+  return currentStreak(
+    data.map((point) => ({
+      date: point.date,
+      totalTasks: point.totalTasks,
+      completedTasks: point.completedTasks,
+      completionRate: point.completionRate,
+    })),
+    toDateKey(new Date()),
+  )
 }

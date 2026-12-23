@@ -33,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { format } from "date-fns"
 import { useAppSelector, useAppDispatch } from "@/store/hooks"
-import { setTasks, setGroups, addGroup, setError, clearTasks } from "@/store/slices/taskSlice"
+import { setTasks, setGroups, addGroup, updateGroup as updateGroupState, setError, clearTasks } from "@/store/slices/taskSlice"
 import { clearUser } from "@/store/slices/authSlice"
 import { FullCalendar } from "@/components/FullCalendar"
 import { ProductivityGraph } from "@/components/ProductivityGraph"
@@ -50,6 +50,7 @@ import {
   toggleTaskAction as toggleTaskThunk,
   updateTaskAction as updateTaskThunk,
 } from "@/store/slices/taskActions"
+import { deleteAllUserData } from "@/lib/firebase/taskService"
 import type { Task, Group, CreateTaskInput } from "@/types"
 import { v4 as uuidv4 } from "uuid"
 
@@ -130,7 +131,7 @@ export default function HomePage() {
       dispatch(clearTasks())
       router.push("/login")
     } catch (error) {
-      console.error("Sign out failed:", error)
+      dispatch(setError(`Could not sign out: ${error instanceof Error ? error.message : String(error)}`))
     } finally {
       setIsSigningOut(false)
     }
@@ -152,7 +153,11 @@ export default function HomePage() {
   }
 
   const handleAddTask = async (taskData: Partial<Task>) => {
-    const input: Omit<CreateTaskInput, "userId"> & { uid?: string | null } = {
+    if (!user?.uid) {
+      dispatch(setError("Sign-in required"))
+      return
+    }
+    const input: Omit<CreateTaskInput, "userId"> & { uid: string } = {
       title: taskData.title || "",
       description: taskData.description,
       recurring: taskData.recurring,
@@ -177,6 +182,16 @@ export default function HomePage() {
   }
 
   const handleAddGroup = (groupData: Partial<Group>) => {
+    if (editingGroup) {
+      const updated: Group = { ...editingGroup, name: groupData.name || editingGroup.name, color: groupData.color || editingGroup.color }
+      dispatch(updateGroupState(updated))
+      if (user?.uid) {
+        void updateGroup(updated).catch((error) => dispatch(setError(`Could not update group: ${error.message}`)))
+      }
+      setShowGroupDialog(false)
+      setEditingGroup(null)
+      return
+    }
     const newGroup: Group = {
       id: uuidv4(),
       name: groupData.name || "",
@@ -221,8 +236,13 @@ export default function HomePage() {
   }
 
   const handleClearData = () => {
-    dispatch(setTasks([]))
-    dispatch(setGroups(defaultGroups))
+    if (!window.confirm("Clear all tasks, groups and daily progress? This cannot be undone.")) return
+    if (!user?.uid) return
+    void deleteAllUserData(user.uid)
+      .then(() => {
+        dispatch(clearTasks())
+      })
+      .catch((error) => dispatch(setError(`Could not clear data: ${error.message}`)))
   }
 
   const todayKey = toDateKey(today)
@@ -671,6 +691,11 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      {dataError && (
+        <div role="alert" className="fixed top-3 left-1/2 z-[100] -translate-x-1/2 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-lg">
+          {dataError}
+        </div>
+      )}
       <div className="hidden lg:flex">
         <aside className="w-64 bg-card border-r min-h-screen fixed left-0 top-0">
           <NavContent />

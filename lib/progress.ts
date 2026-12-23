@@ -104,10 +104,13 @@ export function currentStreak(records: StreakDayRecord[], today: string): number
   }
 
   date = addLocalDays(today, -1)
-  while (true) {
+  let daysChecked = 0
+  while (daysChecked < 366) {
+    daysChecked++
     const record = byDate.get(date)
     if (!record) {
-      break
+      date = addLocalDays(date, -1)
+      continue
     }
     if (record.totalTasks === 0) {
       date = addLocalDays(date, -1)
