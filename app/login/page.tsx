@@ -19,7 +19,7 @@ export default function LoginPage() {
   const [success, setSuccess] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) router.replace("/")
+    if (!isLoading && isAuthenticated) router.replace("/today")
   }, [isAuthenticated, isLoading, router])
 
   const handleGoogleSignIn = async () => {
@@ -27,7 +27,7 @@ export default function LoginPage() {
     setIsSubmitting(true)
     try {
       await signInWithGoogle()
-      router.push("/")
+      router.push("/today")
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed")
     } finally {
@@ -44,7 +44,7 @@ export default function LoginPage() {
     if (result.error) {
       setError(result.error.message)
     } else {
-      router.replace("/")
+      router.replace("/today")
     }
   }
 
@@ -57,7 +57,7 @@ export default function LoginPage() {
     if (result.error) {
       setError(result.error.message)
     } else {
-      router.replace("/")
+      router.replace("/today")
     }
   }
 
