@@ -15,6 +15,7 @@ export interface Task {
   createdAt: number
   completedAt?: number
   lastCompletedDate?: string | null
+  calendarAddedAt?: number
   userId: string
 }
 
@@ -74,6 +75,7 @@ export interface CreateTaskInput {
   recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
   groupId?: string
+  calendarAddedAt?: number
 }
 
 export interface UpdateTaskInput {
@@ -87,4 +89,5 @@ export interface UpdateTaskInput {
   completedOn?: string | null
   recurring?: "none" | "daily" | "weekly" | "custom"
   groupId?: string
+  calendarAddedAt?: number
 }

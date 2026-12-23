@@ -14,12 +14,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Group } from "@/types"
+import { downloadIcs, taskToCalendarEvent } from "@/lib/calendar"
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch()
   const router = useRouter()
   const { user } = useAppSelector((state) => state.auth)
-  const { groups } = useAppSelector((state) => state.tasks)
+  const { groups, tasks } = useAppSelector((state) => state.tasks)
   const [editing, setEditing] = useState<Group | null>(null)
   const [name, setName] = useState("")
   const [open, setOpen] = useState(false)
@@ -121,6 +122,32 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="rounded-[16px] border border-border bg-card p-5">
+        <h2 className="text-base font-semibold">Calendar export</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Preferred calendar: {typeof window !== "undefined" ? (localStorage.getItem("tr4cka-calendar-provider") || "Google Calendar") : "Google Calendar"}
+        </p>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => {
+            const activeTasks = tasks.filter((task) => task.schedule !== "once" || !task.completedOn)
+            const events = activeTasks.map((task) => taskToCalendarEvent(task, "start"))
+            downloadIcs("tr4cka-tasks.ics", events)
+          }}
+        >
+          Export all tasks to calendar
+        </Button>
+        <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+          <p><strong className="text-foreground">Apple Calendar:</strong> Open the downloaded file and choose Import.</p>
+          <p><strong className="text-foreground">Google Calendar:</strong> Open Settings → Import & export → Import, then select the file.</p>
+          <p><strong className="text-foreground">Outlook:</strong> Open Add calendar → Upload from file, then select the file.</p>
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Later edits or deletions in tr4cka do not change the calendar. Ticking a calendar event does not tick the task.
+        </p>
       </section>
 
       <section className="rounded-[16px] border border-destructive/30 bg-card p-5">
