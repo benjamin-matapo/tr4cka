@@ -12,7 +12,8 @@ import { createGroup, updateGroup } from "@/lib/firebase/groupService"
 import { deleteAllUserData } from "@/lib/firebase/taskService"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Group } from "@/types"
 import { downloadIcs, taskToCalendarEvent } from "@/lib/calendar"
 
@@ -34,6 +35,20 @@ export default function SettingsPage() {
   const [isInstalled, setIsInstalled] = useState(false)
   const [isIos, setIsIos] = useState(false)
   const [installInstructions, setInstallInstructions] = useState("")
+  const [selectTasksOpen, setSelectTasksOpen] = useState(false)
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
+
+  const exportableTasks = tasks.filter((task) => task.schedule !== "once" || !task.completedOn)
+  const allTasksSelected = exportableTasks.length > 0 && exportableTasks.every((task) => selectedTaskIds.includes(task.id))
+
+  useEffect(() => {
+    const exportableIds = new Set(
+      tasks
+        .filter((task) => task.schedule !== "once" || !task.completedOn)
+        .map((task) => task.id),
+    )
+    setSelectedTaskIds((selectedIds) => selectedIds.filter((id) => exportableIds.has(id)))
+  }, [tasks])
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
@@ -129,6 +144,24 @@ export default function SettingsPage() {
     }
   }
 
+  const toggleTaskSelection = (taskId: string, checked: boolean) => {
+    setSelectedTaskIds((current) =>
+      checked ? [...current, taskId].filter((id, index, ids) => ids.indexOf(id) === index) : current.filter((id) => id !== taskId),
+    )
+  }
+
+  const toggleAllTasks = (checked: boolean) => {
+    setSelectedTaskIds(checked ? exportableTasks.map((task) => task.id) : [])
+  }
+
+  const exportSelectedTasks = () => {
+    const selectedTasks = exportableTasks.filter((task) => selectedTaskIds.includes(task.id))
+    if (selectedTasks.length === 0) return
+    const events = selectedTasks.map((task) => taskToCalendarEvent(task, "start"))
+    downloadIcs("tr4cka-selected-tasks.ics", events)
+    setSelectTasksOpen(false)
+  }
+
   return (
     <div className="space-y-5">
       <header>
@@ -197,17 +230,25 @@ export default function SettingsPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Preferred calendar: {typeof window !== "undefined" ? (localStorage.getItem("tr4cka-calendar-provider") || "Google Calendar") : "Google Calendar"}
         </p>
-        <Button
-          variant="outline"
-          className="mt-4"
-          onClick={() => {
-            const activeTasks = tasks.filter((task) => task.schedule !== "once" || !task.completedOn)
-            const events = activeTasks.map((task) => taskToCalendarEvent(task, "start"))
-            downloadIcs("tr4cka-tasks.ics", events)
-          }}
-        >
-          Export all tasks to calendar
-        </Button>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <Button
+            variant="outline"
+            onClick={() => {
+              const events = exportableTasks.map((task) => taskToCalendarEvent(task, "start"))
+              downloadIcs("tr4cka-tasks.ics", events)
+            }}
+            disabled={exportableTasks.length === 0}
+          >
+            Export all tasks to calendar
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setSelectTasksOpen(true)}
+            disabled={exportableTasks.length === 0}
+          >
+            Export selected tasks
+          </Button>
+        </div>
         <div className="mt-4 space-y-2 text-sm text-muted-foreground">
           <p><strong className="text-foreground">Apple Calendar:</strong> Open the downloaded file and choose Import.</p>
           <p><strong className="text-foreground">Google Calendar:</strong> Open Settings → Import & export → Import, then select the file.</p>
@@ -228,6 +269,48 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      <Dialog open={selectTasksOpen} onOpenChange={setSelectTasksOpen}>
+        <DialogContent className="rounded-[16px]">
+          <DialogHeader>
+            <DialogTitle>Select tasks to export</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 rounded-[12px] border border-border px-3 py-3 text-sm font-medium">
+              <Checkbox
+                checked={allTasksSelected}
+                onCheckedChange={(checked) => toggleAllTasks(checked === true)}
+                aria-label="Select all tasks"
+              />
+              Select all
+              <span className="ml-auto text-xs font-normal text-muted-foreground">
+                {selectedTaskIds.length}/{exportableTasks.length}
+              </span>
+            </label>
+            <div className="max-h-[45dvh] space-y-2 overflow-y-auto">
+              {exportableTasks.map((task) => (
+                <label key={task.id} className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-border px-3 py-3">
+                  <Checkbox
+                    checked={selectedTaskIds.includes(task.id)}
+                    onCheckedChange={(checked) => toggleTaskSelection(task.id, checked === true)}
+                    aria-label={`Select ${task.title}`}
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{task.title}</span>
+                    {task.description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{task.description}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setSelectTasksOpen(false)}>Cancel</Button>
+            <Button onClick={exportSelectedTasks} disabled={selectedTaskIds.length === 0}>
+              Export {selectedTaskIds.length || ""} {selectedTaskIds.length === 1 ? "task" : "tasks"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="rounded-[16px]">
