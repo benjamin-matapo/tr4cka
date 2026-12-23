@@ -8,6 +8,7 @@ import { createAccount, sendPasswordReset, signInWithGoogle, signInWithEmail } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAppSelector } from "@/store/hooks"
+import { scoreColour } from "@/lib/design"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -79,18 +80,40 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-background">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-center">Sign in to tr4cka</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error && <div className="p-3 rounded border border-red-200 bg-red-50 text-red-700 text-sm">{error}</div>}
-          {success && <div className="p-3 rounded border border-green-200 bg-green-50 text-green-700 text-sm">{success}</div>}
-          <Button className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || isLoading}>
-            Continue with Google
-          </Button>
-          <div className="space-y-3 pt-2">
+    <main className="grid min-h-[100dvh] bg-background lg:grid-cols-2">
+      <section className="hidden flex-col justify-between border-r border-border bg-card p-10 lg:flex">
+        <div className="flex items-center gap-3">
+          <img src="/tr4cka-logo.png" alt="" className="h-10 w-10 rounded-[10px]" />
+          <span className="text-lg font-semibold">tr4cka</span>
+        </div>
+        <div>
+          <p className="max-w-lg text-4xl font-semibold tracking-tight">See consistency become progress.</p>
+          <div className="mt-8" aria-label="Example progress heat map">
+            <div className="grid grid-cols-7 gap-2">
+              {[20, 45, 70, 100, 55, 80, 30, 75, 90, 40, 65, 100, 85, 60].map((rate, index) => (
+                <span key={index} className="aspect-square rounded-[8px]" style={{ backgroundColor: scoreColour(rate) }} />
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">Example progress map</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex items-center justify-center px-5 py-10">
+        <Card className="w-full max-w-md border-border bg-card shadow-none">
+          <CardHeader className="pb-2">
+            <div className="mb-4 flex items-center gap-3 lg:hidden">
+              <img src="/tr4cka-logo.png" alt="" className="h-10 w-10 rounded-[10px]" />
+              <span className="text-lg font-semibold">tr4cka</span>
+            </div>
+            <CardTitle>Sign in</CardTitle>
+            <p className="text-sm text-muted-foreground">Build a clearer picture of your daily progress.</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {error && <div role="alert" className="rounded-[12px] border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+            {success && <div role="status" className="rounded-[12px] border border-border bg-muted p-3 text-sm">{success}</div>}
+            <Button className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || isLoading}>Continue with Google</Button>
+            <div className="space-y-3 pt-2">
             <div className="space-y-1">
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -106,9 +129,10 @@ export default function LoginPage() {
             <Button variant="link" className="w-full" onClick={handleForgotPassword} disabled={isSubmitting}>
               Forgot password
             </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+    </main>
   )
 }

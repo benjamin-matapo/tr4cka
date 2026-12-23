@@ -71,8 +71,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
       {error && (
-        <div role="alert" className="fixed left-1/2 top-3 z-[100] -translate-x-1/2 rounded-[16px] border border-destructive/30 bg-card px-4 py-3 text-sm shadow-sm">
-          {error}
+        <div role="alert" className="fixed left-1/2 top-3 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-[16px] border border-destructive/30 bg-card px-4 py-3 text-sm shadow-sm">
+          <span>{error}</span>
+          <button type="button" onClick={() => window.location.reload()} className="font-semibold underline underline-offset-4">Retry</button>
         </div>
       )}
 

@@ -1,3 +1,154 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Moon, Sun, Trash2 } from "lucide-react"
+import { v4 as uuidv4 } from "uuid"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { addGroup, updateGroup as updateGroupState, clearTasks, setError } from "@/store/slices/taskSlice"
+import { clearUser } from "@/store/slices/authSlice"
+import { signOutUser } from "@/lib/firebase/authService"
+import { createGroup, updateGroup } from "@/lib/firebase/groupService"
+import { deleteAllUserData } from "@/lib/firebase/taskService"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import type { Group } from "@/types"
+
 export default function SettingsPage() {
-  return <div className="rounded-[16px] border border-border bg-card p-6">Settings</div>
+  const dispatch = useAppDispatch()
+  const router = useRouter()
+  const { user } = useAppSelector((state) => state.auth)
+  const { groups } = useAppSelector((state) => state.tasks)
+  const [editing, setEditing] = useState<Group | null>(null)
+  const [name, setName] = useState("")
+  const [open, setOpen] = useState(false)
+  const [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"))
+
+  const openForm = (group?: Group) => {
+    setEditing(group || null)
+    setName(group?.name || "")
+    setOpen(true)
+  }
+
+  const saveGroup = () => {
+    if (!user?.uid || !name.trim()) return
+    if (editing) {
+      const next = { ...editing, name: name.trim() }
+      dispatch(updateGroupState(next))
+      void updateGroup(next).catch((error) => dispatch(setError(`Could not update group: ${error.message}`)))
+    } else {
+      const next: Group = { id: uuidv4(), name: name.trim(), color: "bg-neutral-500", active: true, userId: user.uid }
+      dispatch(addGroup(next))
+      void createGroup(next).catch((error) => dispatch(setError(`Could not create group: ${error.message}`)))
+    }
+    setOpen(false)
+  }
+
+  const toggleGroup = (group: Group) => {
+    const next = { ...group, active: !group.active }
+    dispatch(updateGroupState(next))
+    void updateGroup(next).catch((error) => dispatch(setError(`Could not update group: ${error.message}`)))
+  }
+
+  const toggleTheme = () => {
+    setDark((current) => {
+      const next = !current
+      document.documentElement.classList.toggle("dark", next)
+      localStorage.setItem("tr4cka-theme", next ? "dark" : "light")
+      return next
+    })
+  }
+
+  const clearData = () => {
+    if (!user?.uid) return
+    if (!window.confirm("Clear all tasks, groups and daily progress? This cannot be undone.")) return
+    void deleteAllUserData(user.uid)
+      .then(() => dispatch(clearTasks()))
+      .catch((error) => dispatch(setError(`Could not clear data: ${error.message}`)))
+  }
+
+  const signOut = async () => {
+    try {
+      await signOutUser()
+      dispatch(clearUser())
+      dispatch(clearTasks())
+      router.replace("/login")
+    } catch (error) {
+      dispatch(setError(`Could not sign out: ${error instanceof Error ? error.message : String(error)}`))
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <p className="text-sm text-muted-foreground">Account and data</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Settings</h1>
+      </header>
+
+      <section className="rounded-[16px] border border-border bg-card p-5">
+        <h2 className="text-base font-semibold">Account</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{user?.email || "Signed in"}</p>
+        <Button variant="outline" className="mt-4" onClick={() => void signOut()}>Sign out</Button>
+      </section>
+
+      <section className="rounded-[16px] border border-border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Appearance</h2>
+          <button type="button" onClick={toggleTheme} className="flex h-10 items-center gap-2 rounded-[12px] border border-border px-3 text-sm" aria-label={dark ? "Use light theme" : "Use dark theme"}>
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {dark ? "Light" : "Dark"}
+          </button>
+        </div>
+      </section>
+
+      <section className="rounded-[16px] border border-border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Groups</h2>
+          <Button size="sm" onClick={() => openForm()}>Add group</Button>
+        </div>
+        {groups.length === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">No groups yet.</p>
+        ) : (
+          <div className="mt-4 space-y-2">
+            {groups.map((group) => (
+              <div key={group.id} className="flex items-center justify-between rounded-[12px] border border-border px-3 py-3">
+                <button type="button" onClick={() => openForm(group)} className="text-left text-sm font-medium" aria-label={`Edit ${group.name}`}>{group.name}</button>
+                <button type="button" onClick={() => toggleGroup(group)} className={`rounded-full border px-3 py-1 text-xs ${group.active ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`} aria-label={`${group.active ? "Deactivate" : "Activate"} ${group.name}`}>
+                  {group.active ? "Active" : "Inactive"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-[16px] border border-destructive/30 bg-card p-5">
+        <div className="flex items-start gap-3">
+          <Trash2 className="mt-0.5 h-5 w-5 text-destructive" />
+          <div>
+            <h2 className="text-base font-semibold">Clear all data</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Delete your tasks, groups and day records.</p>
+            <Button variant="outline" className="mt-4 text-destructive" onClick={clearData}>Clear data</Button>
+          </div>
+        </div>
+      </section>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="rounded-[16px]">
+          <DialogHeader><DialogTitle>{editing ? "Edit group" : "Add group"}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="group-name" className="text-sm font-medium">Name</label>
+              <Input id="group-name" value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
+            <div className="flex gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button className="flex-1" onClick={saveGroup}>{editing ? "Save" : "Add"}</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
 }

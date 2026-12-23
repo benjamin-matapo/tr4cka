@@ -1,0 +1,21 @@
+{
+  "name": "tr4cka",
+  "short_name": "tr4cka",
+  "description": "Daily progress and habit tracking",
+  "start_url": "/today",
+  "display": "standalone",
+  "background_color": "#F7F6F2",
+  "theme_color": "#171917",
+  "icons": [
+    {
+      "src": "/tr4cka-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/tr4cka-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

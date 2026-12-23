@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   description: "A modern, motivating productivity app for tracking tasks and building habits with tr4cka",
   keywords: ["productivity", "todo", "habits", "tracker", "goals", "tr4cka"],
   authors: [{ name: "tr4cka" }],
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/tr4cka-icon-192.png",
+    apple: "/tr4cka-icon-192.png",
+  },
 }
 
 export const viewport = {
