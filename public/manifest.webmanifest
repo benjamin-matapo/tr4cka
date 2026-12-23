@@ -3,6 +3,8 @@
   "short_name": "tr4cka",
   "description": "Daily progress and habit tracking",
   "start_url": "/today",
+  "scope": "/",
+  "id": "/today",
   "display": "standalone",
   "background_color": "#F7F6F2",
   "theme_color": "#171917",

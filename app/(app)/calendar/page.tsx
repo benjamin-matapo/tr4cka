@@ -59,8 +59,10 @@ export default function CalendarPage() {
                 key={key}
                 disabled={future}
                 onClick={() => setSelected(key)}
-                className={`flex aspect-square min-w-0 flex-col items-center justify-center rounded-[10px] border text-[11px] sm:text-sm ${isSameMonth(date, month) ? "" : "opacity-35"} ${isToday ? "ring-2 ring-foreground ring-offset-2 ring-offset-card" : "border-border"} ${isSelected ? "outline outline-2 outline-offset-2 outline-foreground" : ""}`}
-                style={{ backgroundColor: rate === null ? "hsl(var(--muted))" : scoreColour(rate), color: scoreTextColour(rate) }}
+                className={`flex aspect-square min-w-0 flex-col items-center justify-center rounded-[10px] border text-[11px] sm:text-sm ${rate === null ? "text-foreground" : ""} ${isSameMonth(date, month) ? "" : "opacity-35"} ${isToday ? "ring-2 ring-foreground ring-offset-2 ring-offset-card" : "border-border"} ${isSelected ? "outline outline-2 outline-offset-2 outline-foreground" : ""}`}
+                style={rate === null
+                  ? { backgroundColor: "hsl(var(--muted))" }
+                  : { backgroundColor: scoreColour(rate), color: scoreTextColour(rate) }}
                 aria-label={`${format(date, "d MMMM yyyy")}: ${rate === null ? "no data" : `${rate}% complete`}`}
               >
                 <span className="font-medium">{format(date, "d")}</span>

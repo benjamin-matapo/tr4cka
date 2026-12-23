@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Moon, Sun, Trash2 } from "lucide-react"
+import { Download, Moon, Sun, Trash2 } from "lucide-react"
 import { v4 as uuidv4 } from "uuid"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { addGroup, updateGroup as updateGroupState, clearTasks, setError } from "@/store/slices/taskSlice"
@@ -16,6 +16,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { Group } from "@/types"
 import { downloadIcs, taskToCalendarEvent } from "@/lib/calendar"
 
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
+}
+
 export default function SettingsPage() {
   const dispatch = useAppDispatch()
   const router = useRouter()
@@ -25,6 +30,34 @@ export default function SettingsPage() {
   const [name, setName] = useState("")
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"))
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [isInstalled, setIsInstalled] = useState(false)
+  const [isIos, setIsIos] = useState(false)
+  const [installInstructions, setInstallInstructions] = useState("")
+
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+    const iosStandalone = "standalone" in window.navigator && (window.navigator as Navigator & { standalone?: boolean }).standalone
+    setIsInstalled(standalone || Boolean(iosStandalone))
+    setIsIos(/iPad|iPhone|iPod/.test(window.navigator.userAgent))
+
+    const onBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as BeforeInstallPromptEvent)
+    }
+    const onAppInstalled = () => {
+      setIsInstalled(true)
+      setInstallPrompt(null)
+      setInstallInstructions("")
+    }
+
+    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt)
+    window.addEventListener("appinstalled", onAppInstalled)
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt)
+      window.removeEventListener("appinstalled", onAppInstalled)
+    }
+  }, [])
 
   const openForm = (group?: Group) => {
     setEditing(group || null)
@@ -80,6 +113,22 @@ export default function SettingsPage() {
     }
   }
 
+  const installApp = async () => {
+    if (isInstalled) return
+    if (installPrompt) {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+      if (choice.outcome === "accepted") setIsInstalled(true)
+      setInstallPrompt(null)
+      return
+    }
+    if (isIos) {
+      setInstallInstructions("Tap the Share button in Safari, then choose “Add to Home Screen”.")
+    } else {
+      setInstallInstructions("Open your browser menu and choose “Add to Home screen” or “Install app”.")
+    }
+  }
+
   return (
     <div className="space-y-5">
       <header>
@@ -101,6 +150,25 @@ export default function SettingsPage() {
             {dark ? "Light" : "Dark"}
           </button>
         </div>
+      </section>
+
+      <section className="rounded-[16px] border border-border bg-card p-5">
+        <h2 className="text-base font-semibold">Home screen app</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isInstalled ? "tr4cka is installed and ready from your home screen." : "Add tr4cka to your phone for quick, app-like access."}
+        </p>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => void installApp()}
+          disabled={isInstalled}
+        >
+          <Download className="h-4 w-4" />
+          {isInstalled ? "App installed" : "Add to home screen"}
+        </Button>
+        {installInstructions && (
+          <p className="mt-3 text-sm text-muted-foreground" role="status">{installInstructions}</p>
+        )}
       </section>
 
       <section className="rounded-[16px] border border-border bg-card p-5">
