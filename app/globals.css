@@ -65,6 +65,35 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  h1,
+  h2,
+  h3,
+  strong,
+  b {
+    font-weight: 600;
+  }
+
+  input,
+  textarea,
+  select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-hover-card="true"],
+    .hover-capable {
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
   }
 
   button,

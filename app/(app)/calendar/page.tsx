@@ -23,17 +23,17 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Progress</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">{format(month, "MMMM yyyy")}</h1>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setMonth(subMonths(month, 1))} className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-border bg-card" aria-label="Previous month">
+          <button type="button" onClick={() => setMonth(subMonths(month, 1))} className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-border bg-card" aria-label="Previous month">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button type="button" onClick={() => setMonth(startOfMonth(today))} className="h-10 rounded-[12px] border border-border bg-card px-3 text-sm">Today</button>
-          <button type="button" onClick={() => setMonth(addMonths(month, 1))} className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-border bg-card" aria-label="Next month">
+          <button type="button" onClick={() => setMonth(startOfMonth(today))} className="h-11 rounded-[12px] border border-border bg-card px-3 text-sm">Today</button>
+          <button type="button" onClick={() => setMonth(addMonths(month, 1))} className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-border bg-card" aria-label="Next month">
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>

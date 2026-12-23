@@ -71,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
       {error && (
-        <div role="alert" className="fixed left-1/2 top-3 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-[16px] border border-destructive/30 bg-card px-4 py-3 text-sm shadow-sm">
+        <div role="alert" className="fixed left-3 right-3 top-[calc(12px+env(safe-area-inset-top))] z-[100] flex items-center justify-between gap-3 rounded-[16px] border border-destructive/30 bg-card px-4 py-3 text-sm shadow-sm sm:left-1/2 sm:right-auto sm:max-w-md sm:-translate-x-1/2">
           <span>{error}</span>
           <button type="button" onClick={() => window.location.reload()} className="font-semibold underline underline-offset-4">Retry</button>
         </div>
@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="pb-24 lg:ml-[228px] lg:pb-0">
+      <main className="pb-[calc(92px+env(safe-area-inset-bottom))] lg:ml-[228px] lg:pb-0">
         <div className="mx-auto w-full max-w-[1040px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </div>
@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {pathname === "/today" && (
-        <Link href="/today?add=1" aria-label="Add task" className="fixed bottom-[82px] right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm lg:bottom-8 lg:right-8">
+        <Link href="/today?add=1" aria-label="Add task" className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm lg:bottom-8 lg:right-8">
           <Plus className="h-6 w-6" />
         </Link>
       )}
