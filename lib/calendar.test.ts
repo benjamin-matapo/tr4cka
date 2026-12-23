@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatAllDayDate, formatFloatingDate, formatUtcDate, nextOccurrence, recurrenceRule, taskToCalendarEvent } from "./calendar"
+import { escapeCalendarText, foldCalendarLine, formatAllDayDate, formatFloatingDate, formatUtcDate, nextOccurrence, recurrenceRule, taskToCalendarEvent, tasksToIcs } from "./calendar"
 import type { Task } from "@/types"
 
 const task = (overrides: Partial<Task> = {}): Task => ({
@@ -51,5 +51,24 @@ describe("calendar event logic", () => {
 
   it("formats all-day dates locally", () => {
     expect(formatAllDayDate(new Date(2026, 2, 1))).toBe("20260301")
+  })
+
+  it("escapes commas, semicolons, slashes and line breaks", () => {
+    expect(escapeCalendarText("Work, rest; plan\\nline")).toBe("Work\\, rest\\; plan\\\\nline")
+  })
+
+  it("uses CRLF, a VALARM and a stable UID in the calendar file", () => {
+    const event = taskToCalendarEvent(task({ title: "Drink, rest; plan" }), "30", new Date(2026, 2, 28, 6))
+    const output = tasksToIcs([event], new Date("2026-03-28T06:00:00Z"))
+    expect(output).toContain("\r\n")
+    expect(output).not.toMatch(/(?<!\r)\n/)
+    expect(output).toContain("UID:tr4cka-task-1@tr4cka.local")
+    expect(output).toContain("BEGIN:VALARM")
+    expect(output).toContain("TRIGGER:-PT30M")
+  })
+
+  it("folds long lines at 75 octets", () => {
+    const line = `SUMMARY:${"long ".repeat(20)}`
+    expect(foldCalendarLine(line).split("\r\n").every((part) => new TextEncoder().encode(part).length <= 75)).toBe(true)
   })
 })

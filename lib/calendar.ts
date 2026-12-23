@@ -104,3 +104,90 @@ export function formatFloatingDate(date: Date): string {
 export function formatAllDayDate(date: Date): string {
   return format(date, "yyyyMMdd")
 }
+
+export function escapeCalendarText(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;")
+}
+
+export function foldCalendarLine(line: string): string {
+  const encoder = new TextEncoder()
+  const parts: string[] = []
+  let current = ""
+  let bytes = 0
+
+  for (const character of line) {
+    const characterBytes = encoder.encode(character).length
+    if (bytes + characterBytes > 75) {
+      parts.push(current)
+      current = ` ${character}`
+      bytes = 1 + characterBytes
+    } else {
+      current += character
+      bytes += characterBytes
+    }
+  }
+  parts.push(current)
+  return parts.join("\r\n")
+}
+
+export function eventToIcs(event: CalendarEvent, timestamp: Date = new Date(), sequence = 0): string {
+  const lines = [
+    "BEGIN:VEVENT",
+    `UID:${event.uid}`,
+    `DTSTAMP:${formatUtcDate(timestamp)}`,
+    `SEQUENCE:${sequence}`,
+  ]
+
+  if (event.allDay) {
+    lines.push(`DTSTART;VALUE=DATE:${formatAllDayDate(event.start)}`)
+    lines.push(`DTEND;VALUE=DATE:${formatAllDayDate(event.end)}`)
+  } else {
+    lines.push(`DTSTART:${formatFloatingDate(event.start)}`)
+    lines.push(`DTEND:${formatFloatingDate(event.end)}`)
+  }
+
+  lines.push(`SUMMARY:${escapeCalendarText(event.title)}`)
+  lines.push(`DESCRIPTION:${escapeCalendarText(`${event.description}\n\nManaged by tr4cka. Ticking tr4cka does not change this calendar event.`)}`)
+  if (event.recurrence) lines.push(event.recurrence)
+
+  if (event.reminder !== "none") {
+    const trigger = event.reminder === "start" ? "PT0M" : event.reminder === "10" ? "-PT10M" : "-PT30M"
+    lines.push("BEGIN:VALARM")
+    lines.push("ACTION:DISPLAY")
+    lines.push(`DESCRIPTION:${escapeCalendarText(event.title)}`)
+    lines.push(`TRIGGER:${trigger}`)
+    lines.push("END:VALARM")
+  }
+
+  lines.push("END:VEVENT")
+  return lines.map(foldCalendarLine).join("\r\n")
+}
+
+export function tasksToIcs(events: CalendarEvent[], timestamp: Date = new Date(), sequence = 0): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "PRODID:-//tr4cka//Calendar Export//EN",
+    "VERSION:2.0",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    ...events.map((event) => eventToIcs(event, timestamp, sequence)),
+    "END:VCALENDAR",
+  ]
+  return `${lines.join("\r\n")}\r\n`
+}
+
+export function downloadIcs(filename: string, events: CalendarEvent[]): void {
+  const blob = new Blob([tasksToIcs(events)], { type: "text/calendar;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.download = filename.endsWith(".ics") ? filename : `${filename}.ics`
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
