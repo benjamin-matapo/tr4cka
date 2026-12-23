@@ -13,7 +13,6 @@ import { scoreColour, scoreTextColour } from "@/lib/design"
 import { toggleTaskAction, createTaskAction, updateTaskAction, deleteTaskAction } from "@/store/slices/taskActions"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -116,20 +115,12 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
   )
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="hidden rounded-[16px] sm:block">
-          <DialogHeader><DialogTitle>{task ? "Edit task" : "Add task"}</DialogTitle></DialogHeader>
-          {form}
-        </DialogContent>
-      </Dialog>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="rounded-t-[16px] sm:hidden">
-          <SheetHeader><SheetTitle>{task ? "Edit task" : "Add task"}</SheetTitle></SheetHeader>
-          <div className="mt-5">{form}</div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{task ? "Edit task" : "Add task"}</DialogTitle></DialogHeader>
+        {form}
+      </DialogContent>
+    </Dialog>
   )
 }
 
