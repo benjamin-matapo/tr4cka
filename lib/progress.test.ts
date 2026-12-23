@@ -64,6 +64,24 @@ describe("scheduling", () => {
     expect(tasksForDate([completed], parseDateKey("2026-01-02"))).toHaveLength(1)
     expect(tasksForDate([completed], parseDateKey("2026-01-03"))).toHaveLength(0)
   })
+
+  it("includes a custom task only on selected weekdays", () => {
+    const custom = task({
+      schedule: "custom",
+      recurrenceDays: [1, 3, 5],
+    })
+    expect(tasksForDate([custom], parseDateKey("2026-01-05"))).toHaveLength(1)
+    expect(tasksForDate([custom], parseDateKey("2026-01-06"))).toHaveLength(0)
+  })
+
+  it("includes a custom task only on selected dates", () => {
+    const custom = task({
+      schedule: "custom",
+      recurrenceDates: ["2026-01-10", "2026-01-12"],
+    })
+    expect(tasksForDate([custom], parseDateKey("2026-01-10"))).toHaveLength(1)
+    expect(tasksForDate([custom], parseDateKey("2026-01-11"))).toHaveLength(0)
+  })
 })
 
 describe("progress", () => {

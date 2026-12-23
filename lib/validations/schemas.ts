@@ -6,6 +6,8 @@ export const taskSchema = z.object({
   dueTime: z.string().optional(),
   recurring: z.enum(["none", "daily", "weekly", "custom"]),
   customInterval: z.number().min(1).optional(),
+  recurrenceDays: z.array(z.number().min(0).max(6)).optional(),
+  recurrenceDates: z.array(z.string()).optional(),
   groupId: z.string().optional(),
 })
 

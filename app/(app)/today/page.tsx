@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   DropdownMenu,
@@ -56,7 +57,7 @@ interface TaskFormProps {
   task: Task | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once"; groupId: string }) => void
+  onSubmit: (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once" | "custom"; groupId: string; recurrenceDays: number[]; recurrenceDates: string[] }) => void
 }
 
 function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
@@ -67,7 +68,13 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
     dueTime: task?.dueTime || "",
     schedule: task?.schedule || (task?.recurring === "weekly" ? "weekly" : "daily"),
     groupId: task?.groupId || "",
+    recurrenceDays: task?.recurrenceDays || [],
+    recurrenceDates: task?.recurrenceDates || [],
   })
+  const [customMode, setCustomMode] = useState<"weekdays" | "dates">(
+    task?.recurrenceDates?.length ? "dates" : "weekdays",
+  )
+  const [customDate, setCustomDate] = useState("")
 
   useEffect(() => {
     setValues({
@@ -76,7 +83,11 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
       dueTime: task?.dueTime || "",
       schedule: task?.schedule || (task?.recurring === "weekly" ? "weekly" : "daily"),
       groupId: task?.groupId || "",
+      recurrenceDays: task?.recurrenceDays || [],
+      recurrenceDates: task?.recurrenceDates || [],
     })
+    setCustomMode(task?.recurrenceDates?.length ? "dates" : "weekdays")
+    setCustomDate("")
   }, [task])
 
   const form = (
@@ -84,13 +95,97 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        onSubmit(values)
+        if (values.schedule === "custom") {
+          if (customMode === "weekdays" && values.recurrenceDays.length === 0) return
+          if (customMode === "dates" && values.recurrenceDates.length === 0) return
+        }
+        onSubmit({
+          ...values,
+          recurrenceDays: values.schedule === "custom" && customMode === "weekdays" ? values.recurrenceDays : [],
+          recurrenceDates: values.schedule === "custom" && customMode === "dates" ? values.recurrenceDates : [],
+        })
       }}
     >
       <div className="space-y-2">
         <Label htmlFor="task-title">Title</Label>
         <Input id="task-title" value={values.title} onChange={(event) => setValues((current) => ({ ...current, title: event.target.value }))} required />
       </div>
+      {values.schedule === "custom" && (
+        <div className="space-y-3 rounded-[12px] border border-border p-3">
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant={customMode === "weekdays" ? "default" : "outline"} onClick={() => setCustomMode("weekdays")}>
+              Weekdays
+            </Button>
+            <Button type="button" size="sm" variant={customMode === "dates" ? "default" : "outline"} onClick={() => setCustomMode("dates")}>
+              Specific dates
+            </Button>
+          </div>
+          {customMode === "weekdays" ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, day) => (
+                <label key={label} className="flex items-center gap-2 rounded-[10px] border border-border px-3 py-2 text-sm">
+                  <Checkbox
+                    checked={values.recurrenceDays.includes(day)}
+                    onCheckedChange={(checked) => setValues((current) => ({
+                      ...current,
+                      recurrenceDays: checked === true
+                        ? [...current.recurrenceDays, day].filter((value, index, array) => array.indexOf(value) === index)
+                        : current.recurrenceDays.filter((value) => value !== day),
+                    }))}
+                    aria-label={`Repeat on ${label}`}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  aria-label="Custom recurrence date"
+                  type="date"
+                  value={customDate}
+                  onChange={(event) => setCustomDate(event.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!customDate}
+                  onClick={() => {
+                    setValues((current) => ({
+                      ...current,
+                      recurrenceDates: [...current.recurrenceDates, customDate]
+                        .filter((value, index, array) => array.indexOf(value) === index)
+                        .sort(),
+                    }))
+                    setCustomDate("")
+                  }}
+                >
+                  Add
+                </Button>
+              </div>
+              {values.recurrenceDates.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {values.recurrenceDates.map((date) => (
+                    <button
+                      type="button"
+                      key={date}
+                      onClick={() => setValues((current) => ({
+                        ...current,
+                        recurrenceDates: current.recurrenceDates.filter((value) => value !== date),
+                      }))}
+                      className="rounded-full border border-border px-3 py-1 text-xs"
+                      aria-label={`Remove ${date}`}
+                    >
+                      {format(new Date(`${date}T00:00:00`), "d MMM yyyy")} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="task-description">Description</Label>
         <Textarea id="task-description" value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} />
@@ -102,11 +197,12 @@ function TaskForm({ task, open, onOpenChange, onSubmit }: TaskFormProps) {
         </div>
         <div className="space-y-2">
           <Label>Schedule</Label>
-          <Select value={values.schedule} onValueChange={(value) => setValues((current) => ({ ...current, schedule: value as "daily" | "weekly" | "once" }))}>
+          <Select value={values.schedule} onValueChange={(value) => setValues((current) => ({ ...current, schedule: value as "daily" | "weekly" | "once" | "custom" }))}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="daily">Daily</SelectItem>
               <SelectItem value="weekly">Weekly</SelectItem>
+              <SelectItem value="custom">Certain days</SelectItem>
               <SelectItem value="once">One-off</SelectItem>
             </SelectContent>
           </Select>
@@ -180,7 +276,7 @@ export default function TodayPage() {
     void dispatch(toggleTaskAction(task.id, !isDone, user?.uid, todayKey))
   }
 
-  const submitTask = async (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once"; groupId: string }) => {
+  const submitTask = async (values: { title: string; description: string; dueTime: string; schedule: "daily" | "weekly" | "once" | "custom"; groupId: string; recurrenceDays: number[]; recurrenceDates: string[] }) => {
     if (!user?.uid) return
     if (editing) {
       void dispatch(updateTaskAction(editing.id, { ...values, schedule: values.schedule, startDate: editing.startDate }, user.uid))
@@ -196,6 +292,8 @@ export default function TodayPage() {
         createdAt: today.getTime(),
         completed: false,
         groupId: values.groupId || undefined,
+        recurrenceDays: values.recurrenceDays,
+        recurrenceDates: values.recurrenceDates,
         userId: user.uid,
       })
     }

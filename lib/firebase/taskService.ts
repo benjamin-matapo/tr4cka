@@ -48,6 +48,8 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
               : undefined,
           completedOn: data.completedOn || null,
           customInterval: data.customInterval,
+          recurrenceDays: data.recurrenceDays || [],
+          recurrenceDates: data.recurrenceDates || [],
           groupId: data.groupId,
           userId: data.userId,
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now(),
@@ -79,6 +81,8 @@ export const createTask = async (input: CreateTaskInput): Promise<string> => {
     startDate: input.startDate ? Timestamp.fromMillis(input.startDate) : serverTimestamp(),
     completedOn: null,
     customInterval: input.customInterval || null,
+    recurrenceDays: input.recurrenceDays || [],
+    recurrenceDates: input.recurrenceDates || [],
     groupId: input.groupId || null,
     userId: input.userId,
     createdAt: serverTimestamp(),
@@ -102,6 +106,8 @@ export const updateTask = async (input: UpdateTaskInput): Promise<void> => {
   if (input.schedule !== undefined) updates.schedule = input.schedule
   if (input.startDate !== undefined) updates.startDate = Timestamp.fromMillis(input.startDate)
   if (input.completedOn !== undefined) updates.completedOn = input.completedOn
+  if (input.recurrenceDays !== undefined) updates.recurrenceDays = input.recurrenceDays
+  if (input.recurrenceDates !== undefined) updates.recurrenceDates = input.recurrenceDates
   if (input.groupId !== undefined) updates.groupId = input.groupId
   if (input.calendarAddedAt !== undefined) updates.calendarAddedAt = Timestamp.fromMillis(input.calendarAddedAt)
   await updateDoc(doc(db, "tasks", input.id), updates)
@@ -111,7 +117,7 @@ export const toggleTask = async (
   taskId: string,
   completed: boolean,
   date: string,
-  schedule: "daily" | "weekly" | "once",
+  schedule: "daily" | "weekly" | "once" | "custom",
 ): Promise<void> => {
   if (schedule === "once") {
     await updateDoc(doc(db, "tasks", taskId), {
