@@ -49,6 +49,8 @@ export const createTaskAction =
       completed: false,
       dueTime: rest.dueTime,
       recurring: rest.recurring || "none",
+      schedule: rest.schedule || "daily",
+      startDate: rest.startDate || Date.now(),
       groupId: rest.groupId,
       customInterval: rest.customInterval,
       userId: "guest",

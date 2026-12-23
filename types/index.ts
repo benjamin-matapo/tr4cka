@@ -6,7 +6,10 @@ export interface Task {
   description?: string
   completed: boolean
   dueTime?: string
-  recurring: "none" | "daily" | "weekly" | "custom"
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
+  completedOn?: string | null
+  recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
   groupId?: string
   createdAt: number
@@ -35,6 +38,8 @@ export interface DailyProgress {
   id: string
   userId: string
   date: string
+  v?: number
+  items?: Record<string, { title: string; done: boolean }>
   totalTasks: number
   completedTasks: number
   completionRate: number
@@ -76,6 +81,8 @@ export interface CreateTaskInput {
   isGuest?: boolean
   description?: string
   dueTime?: string
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
   recurring?: "none" | "daily" | "weekly" | "custom"
   customInterval?: number
   groupId?: string
@@ -87,6 +94,9 @@ export interface UpdateTaskInput {
   title?: string
   description?: string
   dueTime?: string
+  schedule?: "daily" | "weekly" | "once"
+  startDate?: number
+  completedOn?: string | null
   recurring?: "none" | "daily" | "weekly" | "custom"
   groupId?: string
 }

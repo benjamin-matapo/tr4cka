@@ -36,6 +36,13 @@ export const subscribeToUserTasks = (uid: string): Unsubscribe => {
           completed: data.completed,
           dueTime: data.dueTime,
           recurring: data.recurring || "none",
+          schedule: data.schedule || (data.recurring === "weekly" ? "weekly" : "daily"),
+          startDate: data.startDate instanceof Timestamp
+            ? data.startDate.toMillis()
+            : data.createdAt instanceof Timestamp
+              ? data.createdAt.toMillis()
+              : undefined,
+          completedOn: data.completedOn || null,
           customInterval: data.customInterval,
           groupId: data.groupId,
           userId: data.userId,
