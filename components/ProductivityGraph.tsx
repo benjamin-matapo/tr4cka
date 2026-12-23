@@ -14,8 +14,8 @@ import { addLocalDays } from "@/lib/dates"
 
 const filters: { value: TimeFilter; label: string }[] = [
   { value: "7d", label: "7 Days" },
-  { value: "14d", label: "14 Days" },
   { value: "30d", label: "30 Days" },
+  { value: "90d", label: "90 Days" },
   { value: "365d", label: "1 Year" },
 ]
 
