@@ -1,0 +1,106 @@
+import { format } from "date-fns"
+import type { Task } from "@/types"
+
+export type CalendarReminder = "start" | "10" | "30" | "none"
+
+export interface CalendarEvent {
+  uid: string
+  title: string
+  description: string
+  start: Date
+  end: Date
+  allDay: boolean
+  recurrence: string | null
+  reminder: CalendarReminder
+  timeZone: string
+}
+
+export function localDateTime(date: Date, dueTime?: string): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  if (dueTime && /^\d{2}:\d{2}$/.test(dueTime)) {
+    const [hours, minutes] = dueTime.split(":").map(Number)
+    result.setHours(hours, minutes, 0, 0)
+  } else {
+    result.setHours(0, 0, 0, 0)
+  }
+  return result
+}
+
+export function nextOccurrence(task: Task, now: Date = new Date(), dueTime = task.dueTime): Date {
+  const startDate = task.startDate ? new Date(task.startDate) : new Date(task.createdAt)
+  let candidate = localDateTime(now, dueTime)
+
+  if (dueTime) {
+    candidate = localDateTime(now, dueTime)
+  } else {
+    candidate = localDateTime(now)
+  }
+
+  if (task.schedule === "weekly") {
+    const first = localDateTime(startDate, dueTime)
+    const weekday = first.getDay()
+    const target = new Date(candidate)
+    target.setDate(target.getDate() + ((weekday - target.getDay() + 7) % 7))
+    candidate = target
+  }
+
+  const earliest = localDateTime(startDate, dueTime)
+  if (candidate < earliest) candidate = earliest
+  if (candidate <= now) {
+    if (task.schedule === "weekly") {
+      candidate.setDate(candidate.getDate() + 7)
+    } else {
+      candidate.setDate(candidate.getDate() + 1)
+      candidate = localDateTime(candidate, dueTime)
+    }
+  }
+  return candidate
+}
+
+export function recurrenceRule(task: Task): string | null {
+  if (task.schedule === "daily") return "RRULE:FREQ=DAILY"
+  if (task.schedule === "once") return null
+  if (task.schedule === "weekly") {
+    const start = task.startDate ? new Date(task.startDate) : new Date(task.createdAt)
+    const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+    return `RRULE:FREQ=WEEKLY;BYDAY=${days[start.getDay()]}`
+  }
+  return null
+}
+
+export function taskToCalendarEvent(
+  task: Task,
+  reminder: CalendarReminder = "start",
+  now: Date = new Date(),
+): CalendarEvent {
+  const start = nextOccurrence(task, now)
+  const allDay = !task.dueTime
+  const end = allDay
+    ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)
+    : new Date(start.getTime() + 30 * 60 * 1000)
+
+  return {
+    uid: `tr4cka-${task.id}@tr4cka.local`,
+    title: task.title,
+    description: task.description || "Added from tr4cka",
+    start,
+    end,
+    allDay,
+    recurrence: recurrenceRule(task),
+    reminder,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  }
+}
+
+export function formatUtcDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0")
+  return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
+}
+
+export function formatFloatingDate(date: Date): string {
+  return format(date, "yyyyMMdd'T'HHmmss")
+}
+
+export function formatAllDayDate(date: Date): string {
+  return format(date, "yyyyMMdd")
+}
