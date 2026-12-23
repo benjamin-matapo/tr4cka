@@ -1,7 +1,5 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { GeistSans } from "geist/font/sans"
-import { GeistMono } from "geist/font/mono"
 import "./globals.css"
 import { AppProviders } from "@/components/providers/AppProviders"
 
@@ -21,6 +19,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#F7F6F2",
+  viewportFit: "cover",
 }
 
 export default function RootLayout({
@@ -30,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

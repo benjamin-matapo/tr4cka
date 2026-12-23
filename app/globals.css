@@ -52,8 +52,15 @@
     @apply border-border;
   }
 
-  html {
-    font-family: var(--font-geist-sans), sans-serif;
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  .recharts-wrapper,
+  .recharts-surface {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
 
   body {
@@ -75,7 +82,8 @@
 
   .font-mono,
   .tabular-nums {
-    font-family: var(--font-geist-mono), monospace;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
   }
 
   @media (prefers-reduced-motion: reduce) {
